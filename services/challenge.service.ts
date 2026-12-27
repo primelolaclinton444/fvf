@@ -1,95 +1,33 @@
 /**
- * Challenge service — Phase 2.
- *
- * Mutations call RPCs (`create_challenge`, `accept_challenge`, `enter_match`,
- * `connect4_ready`, `adjudicate`). The RPCs are SECURITY DEFINER + row-locked,
- * so the client never directly writes to `wallets`, `challenges`, or any of
- * their friends. The double-credit race from Phase 1 is gone by construction.
- *
- * All functions are async now — old call sites need `await`.
+ * Every action is a database function that checks the rules and moves the coins
+ * in one step. See supabase/migrations/0009_coins_mode.sql.
  */
-import type { Challenge, GameType, MatchFormat } from '@/types/challenge';
 import { supabase } from '@/lib/supabase';
-import { rowToChallenge, rowsToChallenges } from '@/lib/db-mappers';
-import { decodeChallengeInvite } from '@/lib/invite';
+import { plainError } from '@/lib/errors';
+import type { GameType, Invite, MatchSummary, MatchView, RunStart } from '@/types/challenge';
 
-// ── Reads ────────────────────────────────────────────────────────────────────
-
-export async function getChallenge(code: string): Promise<Challenge | undefined> {
-  if (!code) return undefined;
-  const { data, error } = await supabase
-    .from('challenges')
-    .select('*')
-    .eq('code', code.toUpperCase())
-    .maybeSingle();
-  if (error || !data) return undefined;
-  return rowToChallenge(data);
+async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(plainError(error.message));
+  return data as T;
 }
 
-export async function listChallenges(uid: string): Promise<Challenge[]> {
-  if (!uid) return [];
-  const { data, error } = await supabase
-    .from('challenges')
-    .select('*')
-    .or(`creator_id.eq.${uid},opponent_id.eq.${uid}`)
-    .order('created_at', { ascending: false });
-  if (error) return [];
-  return rowsToChallenges(data);
-}
+export const createChallenge = (game: GameType, stake: number, rematchOf?: string) =>
+  call<string>('create_challenge', { p_game: game, p_stake: stake, p_rematch_of: rematchOf ?? null });
+export const cancelChallenge = (code: string) => call<void>('cancel_challenge', { p_code: code });
+export const getInvite = (code: string) => call<Invite | null>('get_invite', { p_code: code });
+export const acceptChallenge = (code: string) => call<void>('accept_challenge', { p_code: code });
 
-// ── Mutations (all go through RPCs) ──────────────────────────────────────────
+export const getMatch = (code: string) => call<MatchView | null>('match_view', { p_code: code });
+export const listMyMatches = () => call<MatchSummary[]>('my_matches');
 
-export async function createChallenge(input: {
-  uid: string;
-  gameType: GameType;
-  stake: number;
-  matchFormat?: MatchFormat;
-  targetOpponentUid?: string;
-}): Promise<Challenge> {
-  const { gameType, stake, matchFormat = 'SINGLE', targetOpponentUid } = input;
-  const { data, error } = await supabase.rpc('create_challenge', {
-    p_game: gameType,
-    p_stake: stake,
-    p_format: matchFormat,
-    p_target: targetOpponentUid ?? null,
-  });
-  if (error) throw new Error(error.message);
-  // RPC returns a single row from a table function; Supabase gives it as an object.
-  return rowToChallenge(Array.isArray(data) ? data[0] : data);
-}
+export const startRun = (code: string) => call<RunStart>('start_run', { p_code: code });
+export const finishRun = (code: string, taps: number[], ms: number) =>
+  call<number>('finish_run', { p_code: code, p_taps: taps, p_client_ms: ms });
 
-export async function acceptChallenge(input: { code: string; uid: string }): Promise<Challenge> {
-  const { data, error } = await supabase.rpc('accept_challenge', { p_code: input.code.toUpperCase() });
-  if (error) throw new Error(error.message);
-  return rowToChallenge(Array.isArray(data) ? data[0] : data);
-}
+export const setReady = (code: string) => call<void>('set_ready', { p_code: code });
+export const playConnect4 = (code: string, col: number) =>
+  call<void>('play_connect4', { p_code: code, p_col: col });
 
-export async function joinMatch(input: { code: string; uid: string }): Promise<Challenge> {
-  const { data, error } = await supabase.rpc('enter_match', { p_code: input.code.toUpperCase() });
-  if (error) throw new Error(error.message);
-  return rowToChallenge(Array.isArray(data) ? data[0] : data);
-}
-
-export async function readyUp(input: { code: string; uid: string; ready: boolean }): Promise<Challenge> {
-  const { data, error } = await supabase.rpc('connect4_ready', {
-    p_code: input.code.toUpperCase(),
-    p_ready: input.ready,
-  });
-  if (error) throw new Error(error.message);
-  return rowToChallenge(Array.isArray(data) ? data[0] : data);
-}
-
-/** Fire-and-forget; safe to call repeatedly. The RPC is idempotent under a row lock. */
-export async function requestAdjudication(code: string): Promise<void> {
-  await supabase.rpc('adjudicate', { p_code: code.toUpperCase() });
-}
-
-// ── Invite hydration ─────────────────────────────────────────────────────────
-// In Phase 2 the canonical challenge lives in the DB — we don't recreate it on
-// the opponent's device. This function survives as a noop for backward compat
-// with old join links that carry an `?invite=` payload; the join page will just
-// fetch the challenge by code.
-export function hydrateChallengeFromInvite(_invite: string): Challenge | undefined {
-  try { decodeChallengeInvite(_invite); } catch { /* ignore */ }
-  return undefined;
-}
+/** Asks the database to settle a match whose deadline has passed. Safe to repeat. */
+export const settleIfLate = (code: string) => call<void>('adjudicate', { p_code: code });

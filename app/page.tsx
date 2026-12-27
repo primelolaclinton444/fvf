@@ -1,31 +1,135 @@
+'use client';
 import Link from 'next/link';
-import { GameCard } from '@/components/ui/GameCard';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useWallet } from '@/contexts/WalletContext';
+import { ErrorNote, Screen } from '@/components/ui/Screen';
+import { listMyMatches, settleIfLate } from '@/services/challenge.service';
+import { onMyMatchesChange } from '@/lib/realtime';
+import { coins } from '@/lib/format';
+import { GAMES, gameByType } from '@/lib/games';
+import { inviteCode } from '@/lib/paths';
+import type { GameType, MatchSummary } from '@/types/challenge';
 
-export default function LandingPage() {
+/** What a match needs next, in plain words, and whether it is waiting on you. */
+function nextStep(m: MatchSummary): { text: string; yours: boolean } {
+  const friend = m.friendName ?? 'your friend';
+  const Friend = m.friendName ?? 'Your friend';
+  if (m.invited) return { text: `${Friend} wants a rematch`, yours: true };
+  if (m.gameType === 'CONNECT4') {
+    if (m.status === 'AWAITING_OPPONENT') return { text: 'Waiting for a friend to join', yours: false };
+    if (m.status === 'FULLY_FUNDED') return m.myReady ? { text: `Waiting for ${friend}`, yours: false } : { text: `${Friend} joined. Tap Ready`, yours: true };
+    return m.myTurn ? { text: 'Your turn', yours: true } : { text: `Waiting for ${friend}'s move`, yours: false };
+  }
+  if (!m.myDone) return { text: 'Play your run', yours: true };
+  return { text: m.status === 'AWAITING_OPPONENT' ? 'Waiting for a friend to accept' : `Waiting for ${friend}'s run`, yours: false };
+}
+
+export default function HomePage() {
+  const { authed, uid, loading } = useAuth();
+  const { balance, refresh } = useWallet();
+  const router = useRouter();
+  const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const latest = useRef(0);
+
+  const reload = useCallback(async () => {
+    const id = ++latest.current;
+    if (!uid) { setMatches([]); return; }
+    try {
+      let list = await listMyMatches();
+      const late = list.filter(m => m.lapsed);
+      if (late.length) {
+        await Promise.all(late.map(m => settleIfLate(m.code)));
+        list = await listMyMatches();
+        void refresh();
+      }
+      if (id === latest.current) setMatches(list);
+    } catch { /* the next refresh tries again */ }
+  }, [uid, refresh]);
+
+  useEffect(() => {
+    void reload();
+    if (!uid) return;
+    const stop = onMyMatchesChange(() => { void reload(); });
+    const timer = setInterval(() => { if (!document.hidden) void reload(); }, 8000);
+    return () => { stop(); clearInterval(timer); };
+  }, [reload, uid]);
+
+  const openInvite = (e: React.FormEvent) => {
+    e.preventDefault();
+    const c = inviteCode(code);
+    if (!c) { setErr('That does not look like an invite link or code.'); return; }
+    router.push(`/challenge/join/${c}`);
+  };
+
+  const sorted = matches.map(m => ({ m, step: nextStep(m) })).sort((a, b) => Number(b.step.yours) - Number(a.step.yours));
+
   return (
-    <div className="min-h-screen bg-black text-white">
-      <header className="px-4 py-6 border-b border-zinc-900">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="text-2xl md:text-3xl font-extrabold tracking-tight">Play4Stakes</div>
-          <Link href="/auth" className="px-3 py-1.5 rounded-lg border border-zinc-800 text-sm">Log in / Sign up</Link>
-        </div>
+    <Screen>
+      <header className="flex min-h-[44px] items-center justify-between">
+        <div className="text-[23px] font-black" style={{ fontStretch: '118%' }}>Play4Stakes</div>
+        {authed ? (
+          <Link href="/balances" className="flex min-h-[44px] items-center rounded-xl bg-[#FFD34E] px-4 font-extrabold text-[#2B2000]">
+            {balance === null ? 'Coins' : coins(balance)}
+          </Link>
+        ) : !loading && <Link href="/auth" className="flex min-h-[44px] items-center rounded-xl bg-navy px-4 font-extrabold text-white">Log in</Link>}
       </header>
-      <main className="px-4 py-10">
-        <div className="max-w-6xl mx-auto">
-          <h1 className="text-4xl font-extrabold mb-3">Whose the better player?? - Stake your skill. Win the pot. Turn Play into PAYDAY</h1>
-          <p className="text-zinc-300 mb-6">Lock your stake. Send the link. Winner takes the pot.</p>
-          <div className="flex gap-3 mb-10">
-            <Link href="/arcade" className="px-5 py-3 rounded-lg bg-white text-black font-semibold">Enter Arcade</Link>
-            <Link href="/auth" className="px-5 py-3 rounded-lg border border-zinc-800">Log in / Sign up</Link>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <GameCard title="5 Numbers Scout" desc="Find any five targets fast." href="/arcade" />
-            <GameCard title="25 Down" desc="Tap 25 → 1 in order." href="/arcade" />
-            <GameCard title="25 Up" desc="Tap 1 → 25 in order." href="/arcade" />
-            <GameCard title="Connect 4" desc="Live synchronous board game." badge="SYNC" href="/arcade" />
-          </div>
+
+      {!authed && !loading && <p className="text-lg text-quiet">Challenge a friend. Lock your stakes. The winner takes the pot.</p>}
+
+      {sorted.map(({ m, step }) => (
+        <Link key={m.code} href={m.invited ? `/challenge/join/${m.code}` : `/challenge/play/${m.code}`}
+          className={`flex items-center justify-between gap-3 rounded-2xl p-4 ${step.yours ? 'bg-navy text-white' : 'bg-white text-navy'}`}>
+          <span>
+            <span className="block text-lg font-extrabold">{step.text}</span>
+            <span className={step.yours ? 'text-[#C9D3E8]' : 'text-quiet'}>{gameByType(m.gameType).name}, {coins(m.stake)}</span>
+          </span>
+          <span className={`rounded-lg px-4 py-2.5 font-extrabold ${step.yours ? 'bg-white text-navy' : 'bg-[#E9EEF5]'}`}>Open</span>
+        </Link>
+      ))}
+
+      <h1 className="title mt-1">Pick a game</h1>
+      <div className="grid grid-cols-2 gap-3">
+        {GAMES.map(g => (
+          <Link key={g.slug} href={`/game/${g.slug}`} className="flex flex-col gap-2.5 rounded-2xl bg-white p-3.5">
+            <GameArt type={g.type} />
+            <span>
+              <span className="block text-[17px] font-extrabold">{g.name}</span>
+              <span className="block text-sm leading-tight text-quiet">{g.short}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+
+      <form onSubmit={openInvite} className="flex flex-col gap-2">
+        <label htmlFor="code" className="font-bold">Have an invite?</label>
+        <div className="flex gap-2">
+          <input id="code" value={code} onChange={e => { setCode(e.target.value); setErr(''); }} placeholder="Paste the link or code" autoComplete="off" className="field" />
+          <button className="min-h-[48px] rounded-xl bg-navy px-5 font-extrabold text-white">Open</button>
         </div>
-      </main>
-    </div>
+      </form>
+      <ErrorNote>{err}</ErrorNote>
+    </Screen>
+  );
+}
+
+const ART: Record<Exclude<GameType, 'CONNECT4'>, [cells: number[], lit: number[]]> = {
+  SCOUT: [[7, 18, 3, 22, 11, 5, 14, 9, 20], [18, 5, 20]],
+  DOWN: [[24, 6, 25, 13, 23, 2, 17, 8, 22], [25, 24, 23]],
+  UP: [[3, 19, 1, 12, 2, 8, 16, 21, 4], [1, 2, 3]],
+};
+
+function GameArt({ type }: { type: GameType }) {
+  return (
+    <span aria-hidden="true" className="grid grid-cols-3 gap-1.5">
+      {type === 'CONNECT4'
+        ? ['#E3EAF4', '#E3EAF4', '#FF7A3D', '#2B4C9B', '#FF7A3D', '#2B4C9B', '#FF7A3D', '#2B4C9B', '#2B4C9B'].map((bg, i) =>
+            <span key={i} className="h-[30px] w-[30px] justify-self-center rounded-full" style={{ background: bg }} />)
+        : ART[type][0].map(n =>
+            <span key={n} className={`flex h-[30px] items-center justify-center rounded-md text-sm font-extrabold ${ART[type][1].includes(n) ? 'bg-[#FFD34E]' : 'bg-[#E3EAF4]'}`}>{n}</span>)}
+    </span>
   );
 }

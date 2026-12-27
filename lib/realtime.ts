@@ -1,67 +1,23 @@
 /**
- * Realtime — Phase 2.
- *
- * Source of truth is now Postgres. Writes self-broadcast over Supabase Realtime
- * (logical replication → `postgres_changes`), so `publish` becomes a no-op and
- * `subscribe` opens a channel for the topic/code we care about.
- *
- * Call-site contract is unchanged from Phase 1 — `subscribe('challenge', handler)`
- * still works, handler still receives a code or '*'.
- *
- * REQUIRED ONCE in the database (Step 4 SQL):
- *   alter publication supabase_realtime add table challenges, connect4_matches, async_results;
+ * Live updates. The database announces changes to matches you are part of; the
+ * handler then re-reads. Pages also poll, so a dropped connection only costs a
+ * second or two.
  */
 import { supabase } from './supabase';
-import type { RealtimeChannel } from '@supabase/supabase-js';
 
-export type RealtimeTopic = 'challenge' | 'match';
-
-type Handler = (code: string) => void;
-
-/** Phase-1 stores called this after every write. Realtime makes it redundant. */
-export function publish(_topic: RealtimeTopic, _code: string): void {
-  /* no-op in Phase 2: Postgres self-broadcasts */
+function listen(tables: { table: string; filter?: string }[], onChange: () => void): () => void {
+  const channel = supabase.channel(`p4s:${Math.random().toString(36).slice(2)}`);
+  for (const t of tables) {
+    channel.on('postgres_changes', { event: '*', schema: 'public', ...t }, () => onChange());
+  }
+  channel.subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
 
-/**
- * Subscribe to all changes for a topic. The handler receives '*' because we
- * don't know which code changed without filtering server-side; consumers either
- * re-fetch the list (Arcade) or check that '*' matches their code (Play).
- */
-export function subscribe(topic: RealtimeTopic, handler: Handler): () => void {
-  if (typeof window === 'undefined') return () => {};
+export const onMyMatchesChange = (onChange: () => void) => listen([{ table: 'challenges' }], onChange);
 
-  const table = topic === 'challenge' ? 'challenges' : 'connect4_matches';
-  const channel: RealtimeChannel = supabase
-    .channel(`p4s:${topic}:${Math.random().toString(36).slice(2)}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table }, () => handler('*'))
-    .subscribe();
-
-  return () => { supabase.removeChannel(channel); };
-}
-
-/** Subscribe to one specific challenge code — used by the Play page. */
-export function subscribeToChallenge(code: string, onChange: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-
-  const channel: RealtimeChannel = supabase
-    .channel(`p4s:challenge:${code}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'challenges', filter: `code=eq.${code}` },
-      () => onChange(),
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'connect4_matches', filter: `challenge_code=eq.${code}` },
-      () => onChange(),
-    )
-    .subscribe();
-
-  return () => { supabase.removeChannel(channel); };
-}
-
-/** Coarse-signal helper kept for backwards compatibility with Phase-1 callers. */
-export function matchesCode(signal: string, _code: string): boolean {
-  return signal === '*' || true;
-}
+export const onMatchChange = (code: string, onChange: () => void) => listen([
+  { table: 'challenges', filter: `code=eq.${code}` },
+  { table: 'challenges', filter: `rematch_of=eq.${code}` },
+  { table: 'connect4_matches', filter: `challenge_code=eq.${code}` },
+], onChange);

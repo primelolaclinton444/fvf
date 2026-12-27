@@ -2,5 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: dark; }
-html, body { height: 100%; background: #000; }
+:root, .mode-none { --ground: #E9EEF5; --ink: #14213D; --quiet: #4A5672; --card: #FFFFFF; --action: #14213D; --action-ink: #FFFFFF; }
+.mode-practice { --ground: #CFE3FF; --ink: #10203A; --quiet: #34496B; --card: #FFFFFF; --action: #10203A; --action-ink: #FFFFFF; }
+.mode-coins { --ground: #FFD34E; --ink: #2B2000; --quiet: #54420A; --card: #FFE694; --action: #2B2000; --action-ink: #FFFFFF; }
+.mode-live { --ground: #0E2F26; --ink: #FFFFFF; --quiet: #C4DBD2; --card: #1B4538; --action: #7CF0B8; --action-ink: #0E2F26; }
+
+html, body { min-height: 100%; background: #E9EEF5; }
+button, a { touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+@layer components {
+  .title { @apply text-[34px] leading-[1.05] font-black; font-stretch: 112%; }
+  .btn { @apply flex min-h-[56px] w-full items-center justify-center rounded-xl bg-action px-4 text-center text-lg font-extrabold text-action-ink disabled:opacity-60; }
+  .btn-plain { @apply flex min-h-[48px] w-full items-center justify-center rounded-xl px-4 text-center font-bold text-ink disabled:opacity-60; }
+  .field { @apply min-h-[48px] w-full rounded-xl border-2 border-ink bg-white px-3 text-base text-navy; }
+  .panel { @apply rounded-2xl bg-card p-4; }
+}

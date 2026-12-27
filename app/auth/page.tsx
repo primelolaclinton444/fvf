@@ -1,85 +1,78 @@
 'use client';
-import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { ErrorNote, Screen } from '@/components/ui/Screen';
+import { safePath } from '@/lib/paths';
 
-export default function AuthPage() {
-  const { signIn, signUp, signOut, authed } = useAuth();
+function AuthForm() {
+  const { signIn, signUp, authed, loading } = useAuth();
   const router = useRouter();
-  const params = useSearchParams();
-  const redirect = params.get('redirect') ?? '/arcade';
+  const next = safePath(useSearchParams().get('redirect'));
+  const invited = next.startsWith('/challenge/join/');
 
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up'>(invited ? 'up' : 'in');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
 
-  const submit = async () => {
-    setErr(null);
-    if (!email.trim() || !password) { setErr('Enter an email and password.'); return; }
-    setBusy(true);
-    const { error } = mode === 'in'
-      ? await signIn(email.trim(), password)
-      : await signUp(email.trim(), password);
+  useEffect(() => { if (!loading && authed) router.replace(next); }, [loading, authed, next, router]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(''); setBusy(true);
+    if (mode === 'in') {
+      const { error } = await signIn(email.trim(), password);
+      if (error) setErr(error);
+    } else {
+      const { error, confirmEmail } = await signUp(email.trim(), password, name.trim(), next);
+      if (error) setErr(error);
+      else if (confirmEmail) setCheckEmail(true);
+    }
     setBusy(false);
-    if (error) { setErr(error); return; }
-    router.push(redirect);
   };
 
-  return (
-    <div className="min-h-screen bg-black text-white flex items-center justify-center px-4">
-      <div className="max-w-md w-full rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-        <h1 className="text-2xl font-bold mb-1">{mode === 'in' ? 'Log in' : 'Sign up'}</h1>
-        <p className="text-sm text-zinc-400 mb-6">
-          {mode === 'in' ? 'Welcome back.' : 'New players start with 1000 coins.'}
-        </p>
-
-        <label className="text-xs text-zinc-400">Email</label>
-        <input
-          type="email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          className="w-full mt-1 mb-3 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 outline-none"
-          placeholder="you@example.com"
-        />
-
-        <label className="text-xs text-zinc-400">Password</label>
-        <input
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') submit(); }}
-          className="w-full mt-1 mb-4 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 outline-none"
-          placeholder="••••••••"
-        />
-
-        <button
-          onClick={submit}
-          disabled={busy}
-          className="w-full px-4 py-2 rounded-lg bg-white text-black font-semibold disabled:opacity-60"
-        >
-          {busy ? 'Working…' : mode === 'in' ? 'Log in' : 'Create account'}
-        </button>
-
-        {err && <div className="text-sm text-red-400 mt-3">{err}</div>}
-
-        <button
-          onClick={() => { setErr(null); setMode(mode === 'in' ? 'up' : 'in'); }}
-          className="w-full text-sm text-zinc-400 hover:text-white mt-4"
-        >
-          {mode === 'in' ? 'Need an account? Sign up' : 'Have an account? Log in'}
-        </button>
-
-        {authed && (
-          <button
-            onClick={async () => { await signOut(); }}
-            className="w-full px-4 py-2 rounded-lg border border-zinc-800 text-sm mt-4"
-          >
-            Sign out
-          </button>
-        )}
-      </div>
-    </div>
+  if (checkEmail) return (
+    <>
+      <h1 className="title">Check your email</h1>
+      <p className="text-lg">We sent a link to {email.trim()}. Tap it to finish signing up{invited ? ', and you will come back to your invite' : ''}.</p>
+      <button className="btn-plain" onClick={() => { setCheckEmail(false); setMode('in'); }}>I have confirmed it. Log in</button>
+    </>
   );
+
+  return (
+    <>
+      <h1 className="title">{mode === 'in' ? 'Log in' : 'Create your account'}</h1>
+      <p className="text-quiet">
+        {invited ? 'Then you will go straight back to your invite. ' : ''}
+        {mode === 'up' && 'You start with 1,000 free coins.'}
+      </p>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {mode === 'up' && (
+          <label className="flex flex-col gap-1 font-bold">Name your friends will see
+            <input required maxLength={20} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" className="field font-normal" />
+          </label>
+        )}
+        <label className="flex flex-col gap-1 font-bold">Email
+          <input required type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" className="field font-normal" />
+        </label>
+        <label className="flex flex-col gap-1 font-bold">Password
+          <input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)}
+            autoComplete={mode === 'in' ? 'current-password' : 'new-password'} className="field font-normal" />
+        </label>
+        <button className="btn" disabled={busy}>{busy ? 'One moment…' : mode === 'in' ? 'Log in' : 'Create account'}</button>
+      </form>
+      <ErrorNote>{err}</ErrorNote>
+      <button className="btn-plain" onClick={() => { setErr(''); setMode(mode === 'in' ? 'up' : 'in'); }}>
+        {mode === 'in' ? 'New here? Create an account' : 'Have an account? Log in'}
+      </button>
+    </>
+  );
+}
+
+export default function AuthPage() {
+  return <Screen back="/"><Suspense><AuthForm /></Suspense></Screen>;
 }

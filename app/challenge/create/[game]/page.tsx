@@ -1,99 +1,74 @@
 'use client';
+import Link from 'next/link';
+import { notFound, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
-import { Shell } from '@/components/ui/Shell';
-import { CopyableCode } from '@/components/ui/CopyableCode';
+import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
 import { createChallenge } from '@/services/challenge.service';
-import { encodeChallengeInvite } from '@/lib/invite';
-import { gameTitle } from '@/lib/format';
-import type { GameType } from '@/types/challenge';
+import { potFor } from '@/lib/fees';
+import { coins } from '@/lib/format';
+import { gameBySlug } from '@/lib/games';
+import { loginPath } from '@/lib/paths';
+
+const AMOUNTS = [25, 50, 100, 250];
 
 export default function CreatePage() {
-  const { game } = useParams<{ game: string }>();
-  const gameType = game?.toUpperCase() as GameType;
-  const { authed, uid } = useAuth();
+  const { game: slug } = useParams<{ game: string }>();
+  const params = useSearchParams();
+  const { authed } = useAuth();
   const { balance, refresh } = useWallet();
   const router = useRouter();
-  const [stake, setStake] = useState(50);
-  const [err, setErr] = useState<string | null>(null);
+  const rematchOf = params.get('rematch') ?? undefined;
+  const [stake, setStake] = useState(() => AMOUNTS.find(a => a === Number(params.get('stake'))) ?? 50);
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState<{ code: string; invite: string } | null>(null);
+  const game = gameBySlug(slug);
+  if (!game) notFound();
 
-  const onCreate = async () => {
-    setErr(null);
-    if (!authed) { router.push(`/auth?redirect=/challenge/create/${game}`); return; }
-    if (stake > balance) { setErr(`Insufficient balance — you have ${balance} coins.`); return; }
-    setBusy(true);
+  const { fee, prize } = potFor(stake);
+  const short = balance !== null && stake > balance;
+  const live = game.type === 'CONNECT4';
+
+  const lock = async () => {
+    if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
+    setErr(''); setBusy(true);
     try {
-      const ch = await createChallenge({ uid, gameType, stake });
-      const invite = encodeChallengeInvite(ch);
-      setCreated({ code: ch.code, invite });
-      await refresh();
+      const code = await createChallenge(game.type, stake, rematchOf);
+      void refresh();
+      router.replace(`/challenge/play/${code}`);
     } catch (e) {
-      setErr(e instanceof Error ? e.message.replace(/_/g, ' ') : 'Error');
-    } finally {
+      setErr((e as Error).message);
       setBusy(false);
     }
   };
 
-  const shareUrl = (code: string, invite: string) => {
-    if (typeof window === 'undefined') return '';
-    const u = new URL(window.location.href);
-    u.pathname = `/challenge/join/${code}`;
-    u.search = `?invite=${encodeURIComponent(invite)}`;
-    return u.toString();
-  };
-
   return (
-    <Shell showBack onBack={() => router.push('/arcade')}>
-      <h1 className="text-2xl font-bold mb-1">Create {gameTitle(gameType)} Challenge</h1>
-      <p className="text-sm text-zinc-400 mb-6">Lock your stake to create the challenge. Your opponent must match it to accept.</p>
-
-      {!created ? (
-        <div className="max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-5">
-          <label className="text-xs text-zinc-400">Stake (coins)</label>
-          <input
-            type="number"
-            value={stake}
-            onChange={e => setStake(parseInt(e.target.value || '0', 10))}
-            className="w-full mt-1 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800"
-          />
-          <div className="text-xs text-zinc-500 mt-1">Your balance: {balance} coins</div>
-          <button
-            onClick={onCreate}
-            disabled={busy}
-            className="mt-4 w-full px-4 py-2 rounded-lg bg-white text-black font-semibold disabled:opacity-60"
-          >
-            {busy ? 'Locking…' : 'Lock Stake & Create'}
-          </button>
-          {err && <div className="text-xs text-red-400 mt-2">{err}</div>}
-        </div>
+    <Screen mode="coins" back={rematchOf ? `/challenge/play/${rematchOf}` : `/game/${game.slug}`} backLabel="Back">
+      <h1 className="title">How much is this {game.name} {rematchOf ? 'rematch' : 'match'} worth?</h1>
+      <div className="grid grid-cols-4 gap-2" role="group" aria-label="Stake in coins">
+        {AMOUNTS.map(a => (
+          <button key={a} onClick={() => setStake(a)} aria-pressed={a === stake}
+            className={`min-h-[60px] rounded-xl border-2 border-ink text-xl font-black ${a === stake ? 'bg-ink text-ground' : ''}`}>{a}</button>
+        ))}
+      </div>
+      <Rows rows={[
+        ['You put in', coins(stake)],
+        ['Your friend puts in', coins(stake)],
+        ['Fee, 10% of the pot', coins(fee)],
+        ['Winner gets', coins(prize), true],
+      ]} />
+      <p className="text-[15px]">If nobody accepts, or it is a draw, you get your full stake back.</p>
+      <ErrorNote>{err}</ErrorNote>
+      {short ? (
+        <>
+          <p className="font-bold">You have {coins(balance)}, which is not enough for this stake.</p>
+          <Link href="/balances" className="btn">Add free coins</Link>
+        </>
       ) : (
-        <div className="max-w-2xl rounded-2xl border border-green-500/30 bg-green-500/5 p-5">
-          <div className="text-xs uppercase text-green-400 mb-1">Challenge created</div>
-          <div className="text-3xl font-mono font-bold mb-4">{created.code}</div>
-          <CopyableCode label="Invite link" value={shareUrl(created.code, created.invite)} />
-          <p className="text-xs text-zinc-500 mt-3">
-            Share the link with your opponent. When they accept, both stakes lock and the match starts.
-          </p>
-          <div className="flex gap-2 mt-5">
-            <button
-              onClick={() => router.push(`/challenge/play/${created.code}?role=creator`)}
-              className="px-4 py-2 rounded-lg bg-white text-black font-semibold"
-            >
-              Go to match
-            </button>
-            <button
-              onClick={() => router.push('/arcade')}
-              className="px-4 py-2 rounded-lg border border-zinc-800"
-            >
-              Back to Arcade
-            </button>
-          </div>
-        </div>
+        <button className="btn" onClick={lock} disabled={busy}>{busy ? 'Locking…' : authed ? `Lock ${coins(stake)}` : 'Log in to play'}</button>
       )}
-    </Shell>
+      <p className="text-center text-[15px]">{live ? 'Next, you invite your friend.' : 'Next, you play your run, then invite your friend.'}</p>
+    </Screen>
   );
 }

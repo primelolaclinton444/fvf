@@ -1,104 +1,70 @@
 export type GameType = 'SCOUT' | 'DOWN' | 'UP' | 'CONNECT4';
+export type Mode = 'practice' | 'coins' | 'live';
 
-export type ChallengeMode = 'ASYNC' | 'SYNC';
-export type ChallengePhase = 'WAITING_READY' | 'IN_PROGRESS' | 'COMPLETE';
-export type ChallengeResultType = 'WIN' | 'DRAW' | 'FORFEIT';
-export type MatchFormat = 'SINGLE' | 'BEST_OF_3';
-
-/**
- * Full lifecycle states. Aligned with Skill Escrow contract states.
- */
 export type ChallengeStatus =
-  | 'AWAITING_OPPONENT'    // creator funded, link valid, waiting for opponent
-  | 'FULLY_FUNDED'         // both stakes locked
-  | 'JOIN_WINDOW_STARTED'  // join timer running (3 min)
-  | 'MATCH_ACTIVE'         // both joined, game live
-  | 'RESULT_VERIFIED'      // game.service confirmed winner
-  | 'SETTLED'              // payout complete
-  | 'EXPIRED'              // opponent never accepted
-  | 'CREATOR_REFUNDED'     // post-expiry refund done
-  | 'ONE_PLAYER_ABSENT'    // join window passed, one missing
-  | 'FORFEIT'              // forfeit determined
-  | 'PRESENT_PLAYER_PAID'  // forfeit payout complete
-  | 'BOTH_REFUNDED';       // join window expired, both stakes returned
+  | 'AWAITING_OPPONENT'  // creator's stake is locked, nobody has accepted
+  | 'FULLY_FUNDED'       // Connect 4: both stakes locked, waiting for both to tap Ready
+  | 'MATCH_ACTIVE'       // game on
+  | 'SETTLED'            // winner paid, or draw returned
+  | 'CREATOR_REFUNDED'   // cancelled, or nobody accepted in time
+  | 'BOTH_REFUNDED';     // the match never started
 
-export type FeeStructure = {
-  developerFeePct: number;   // e.g. 5
-  protocolFeePct: number;    // e.g. 5
-  // winner gets 100 - developerFeePct - protocolFeePct
-};
+export type ResultType = 'WIN' | 'FORFEIT' | 'DRAW' | 'REFUND' | 'CANCELLED' | 'NO_SHOW_REFUND';
 
-export type Result = {
-  rawMs: number;
-  finalMs: number;
-  finishedAt: number;
-};
-
-export type SettlementSnapshot = {
-  pot: number;
-  winnerAmount: number;
-  developerAmount: number;
-  protocolAmount: number;
-  winnerUid: string | null;
-  reason: ChallengeResultType | 'TIE' | 'REFUND' | 'NO_SHOW_REFUND';
-  finalizedAt: number;
-};
-
-export type Challenge = {
+/** `get_invite`: what anyone with the link can see. */
+export type Invite = {
   code: string;
   gameType: GameType;
-  seed: string;
   stake: number;
-  status: ChallengeStatus;
-  matchFormat: MatchFormat;
-  feeStructure: FeeStructure;
-
-  creatorUid?: string;
-  opponentUid?: string;
-  targetOpponentUid?: string;     // if set, only this uid can accept
-
-  creatorAccepted?: boolean;
-  opponentAccepted?: boolean;
-  escrowedCreator?: number;
-  escrowedOpponent?: number;
-
-  creatorResult?: Result;
-  opponentResult?: Result;
-
-  createdAt: number;
-  expiresAt: number;
-  joinWindowStartedAt?: number;
-  joinDeadlineAt?: number;
-  matchDeadlineAt?: number;       // async: deadline for both runs to be submitted
-  creatorJoined?: boolean;
-  opponentJoined?: boolean;
-
-  // Connect 4 specific
-  mode?: ChallengeMode;
-  phase?: ChallengePhase;
-  readyCreator?: boolean;
-  readyOpponent?: boolean;
-  readyDeadlineAt?: number;
-  turnDeadlineAt?: number;
-  turnNumber?: number;
-  currentTurnUid?: string;
-
-  // Outcome
-  winnerUid?: string;
-  resultType?: ChallengeResultType;
-  forfeitUid?: string;
-
-  // Settlement
-  settled?: boolean;
-  settlementTxId?: string;
-  settlementSnapshot?: SettlementSnapshot;
+  creatorName: string;
+  secondsLeft: number;
+  state: 'OPEN' | 'YOURS' | 'TAKEN' | 'CLOSED' | 'NOT_READY';
 };
 
-export type ChallengeInvite = Pick<
-  Challenge,
-  | 'code' | 'gameType' | 'seed' | 'stake'
-  | 'createdAt' | 'expiresAt' | 'creatorUid'
-  | 'escrowedCreator' | 'mode' | 'phase'
-  | 'readyCreator' | 'readyOpponent' | 'turnNumber'
-  | 'matchFormat' | 'feeStructure' | 'targetOpponentUid'
->;
+/** `match_view`: one player's view of their match. Times are epoch milliseconds. */
+export type MatchView = {
+  code: string;
+  gameType: GameType;
+  stake: number;
+  status: ChallengeStatus;
+  isCreator: boolean;
+  isRematch: boolean;
+  friendName: string | null;
+  serverNow: number;
+  expiresAt: number;
+  readyDeadlineAt: number | null;
+  turnDeadlineAt: number | null;
+  matchDeadlineAt: number | null;
+  myDone: boolean;
+  myStarted: boolean;
+  myMs: number | null;
+  friendMs: number | null;
+  myReady: boolean;
+  friendReady: boolean;
+  myTurn: boolean | null;
+  turnNumber: number;
+  board: number[] | null;
+  lastCol: number | null;
+  settled: boolean;
+  result: ResultType | null;
+  won: boolean;
+  payout: { pot: number; winnerAmount: number } | null;
+  rematch: { code: string; mine: boolean; open: boolean; stake: number } | null;
+};
+
+/** `my_matches`: an unfinished match on the home screen. */
+export type MatchSummary = {
+  code: string;
+  gameType: GameType;
+  stake: number;
+  status: ChallengeStatus;
+  isCreator: boolean;
+  invited: boolean;
+  friendName: string | null;
+  myDone: boolean;
+  myReady: boolean;
+  myTurn: boolean | null;
+  lapsed: boolean | null;
+};
+
+export type RunStart = { grid: number[]; targets: number[] | null; elapsedMs: number };

@@ -1,112 +1,104 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
-import { Shell } from '@/components/ui/Shell';
-import { getChallenge, acceptChallenge } from '@/services/challenge.service';
-import { gameTitle, formatSeconds } from '@/lib/format';
-import type { Challenge } from '@/types/challenge';
+import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
+import { acceptChallenge, getInvite } from '@/services/challenge.service';
+import { potFor } from '@/lib/fees';
+import { coins, timeLeft } from '@/lib/format';
+import { gameByType } from '@/lib/games';
+import { loginPath } from '@/lib/paths';
+import type { Invite } from '@/types/challenge';
+
+const CLOSED: Partial<Record<Invite['state'], [title: string, text: string]>> = {
+  TAKEN: ['This challenge is taken', 'Someone else has already accepted it. Ask your friend for a new one.'],
+  CLOSED: ['This challenge has closed', 'It ran out of time or was cancelled. Ask your friend for a new one.'],
+  NOT_READY: ['Nearly ready', 'Your friend is still playing their run. Try this link again in a minute.'],
+};
 
 export default function JoinPage() {
-  const { code } = useParams<{ code: string }>();
-  const params = useSearchParams();
-  const { authed, uid } = useAuth();
+  const code = useParams<{ code: string }>().code.toUpperCase();
+  const { authed, uid, loading } = useAuth();
   const { balance, refresh } = useWallet();
   const router = useRouter();
-  const [ch, setCh] = useState<Challenge | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [invite, setInvite] = useState<Invite | null | undefined>();
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(Date.now());
 
-  // Phase 2: the challenge lives in the DB, so we fetch by code. The legacy
-  // `?invite=` query param is ignored — kept for old shared links.
-  useEffect(() => {
-    let alive = true;
-    void getChallenge(code).then(c => { if (alive) setCh(c ?? null); });
-    return () => { alive = false; };
+  const load = useCallback(async () => {
+    try { setInvite(await getInvite(code)); setErr(''); }
+    catch (e) { setErr((e as Error).message); }
   }, [code]);
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => { if (!loading) void load(); }, [load, loading, uid]);
+  useEffect(() => { if (invite?.state === 'YOURS') router.replace(`/challenge/play/${code}`); }, [invite, code, router]);
 
-  if (!ch) {
+  if (!invite || invite.state === 'YOURS') {
     return (
-      <Shell showBack onBack={() => router.push('/arcade')}>
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5 max-w-xl">
-          <h2 className="text-xl font-bold mb-2">Challenge Not Found</h2>
-          <p className="text-sm text-zinc-400">
-            The code may be wrong, or the challenge may have expired. Ask the sender to share a fresh link.
-          </p>
-        </div>
-      </Shell>
+      <Screen mode="coins" back="/">
+        {err ? <><ErrorNote>{err}</ErrorNote><button className="btn" onClick={load}>Try again</button></>
+          : invite === null ? <><h1 className="title">We could not find that challenge</h1><p>Check the link or code, or ask your friend to send it again.</p></>
+          : <p className="text-lg font-bold">Opening your invite…</p>}
+      </Screen>
     );
   }
 
-  const onAccept = async () => {
-    setErr(null);
+  const game = gameByType(invite.gameType);
+  const closed = CLOSED[invite.state];
+  if (closed) {
+    return (
+      <Screen mode="coins" back="/">
+        <h1 className="title">{closed[0]}</h1>
+        <p className="text-lg">{closed[1]}</p>
+        {invite.state === 'NOT_READY' && <button className="btn" onClick={load}>Check again</button>}
+      </Screen>
+    );
+  }
 
-    if (!authed) {
-      const invite = params.get('invite');
-      const playUrl = `/challenge/play/${ch.code}?role=opponent${invite ? `&invite=${encodeURIComponent(invite)}` : ''}`;
-      router.push(`/auth?redirect=${encodeURIComponent(playUrl)}`);
-      return;
-    }
+  const { fee, prize } = potFor(invite.stake);
+  const short = balance !== null && balance < invite.stake;
 
-    if (ch.stake > balance) {
-      setErr(`Insufficient balance — you have ${balance} coins. Top up first.`);
-      return;
-    }
-
-    setBusy(true);
+  const accept = async () => {
+    if (!authed) { router.push(loginPath(`/challenge/join/${code}`)); return; }
+    setErr(''); setBusy(true);
     try {
-      await acceptChallenge({ code: ch.code, uid });
-      await refresh();
-      router.push(`/challenge/play/${ch.code}?role=opponent`);
+      await acceptChallenge(code);
+      void refresh();
+      router.replace(`/challenge/play/${code}`);
     } catch (e) {
-      setErr(e instanceof Error ? e.message.replace(/_/g, ' ') : 'Error');
-    } finally {
+      await load();
+      setErr((e as Error).message);
       setBusy(false);
     }
   };
 
-  const isExpired = now > ch.expiresAt;
-  const isSelf = uid && ch.creatorUid === uid;
-
   return (
-    <Shell showBack onBack={() => router.push('/arcade')}>
-      <div className="max-w-xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-        <div className="text-xs uppercase text-zinc-400 mb-1">{gameTitle(ch.gameType)} Challenge</div>
-        <div className="text-3xl font-mono font-bold mb-4">{ch.code}</div>
-        <div className="text-sm text-zinc-300 mb-4">Stake: <span className="font-bold text-white">{ch.stake} coins</span></div>
-        {!isExpired && (
-          <div className="text-xs text-zinc-500 mb-4">Expires in {formatSeconds(ch.expiresAt - now)}</div>
-        )}
-
-        {isSelf ? (
-          <div className="text-sm text-yellow-400">This is your challenge. Wait for someone else to accept.</div>
-        ) : isExpired ? (
-          <div className="text-sm text-red-400">This challenge has expired.</div>
-        ) : ch.status !== 'AWAITING_OPPONENT' ? (
-          <button
-            onClick={() => router.push(`/challenge/play/${ch.code}`)}
-            className="px-4 py-2 rounded-lg bg-white text-black font-semibold"
-          >
-            Go to match
-          </button>
-        ) : (
-          <button
-            onClick={onAccept}
-            disabled={busy}
-            className="px-4 py-2 rounded-lg bg-white text-black font-semibold disabled:opacity-60"
-          >
-            {busy ? 'Locking stake…' : `Accept & lock ${ch.stake} coins`}
-          </button>
-        )}
-        {err && <div className="text-sm text-red-400 mt-3">{err}</div>}
-      </div>
-    </Shell>
+    <Screen mode="coins" back="/">
+      <h1 className="title">{invite.creatorName} challenged you to {game.name}</h1>
+      <p className="text-[17px]">
+        {game.how} {invite.gameType === 'CONNECT4'
+          ? 'You play live, with 30 seconds for each turn.'
+          : `${invite.creatorName} has already played. You get the same board and one run.`}
+      </p>
+      <Rows rows={[
+        ['You put in', coins(invite.stake)],
+        ['Fee, 10% of the pot', coins(fee)],
+        ['If you win, you get', coins(prize), true],
+      ]} />
+      <ErrorNote>{err}</ErrorNote>
+      {short ? (
+        <>
+          <p className="font-bold">You have {coins(balance)}. Add some free coins, then open this invite again.</p>
+          <Link href="/balances" className="btn">Add free coins</Link>
+        </>
+      ) : (
+        <button className="btn" onClick={accept} disabled={busy || loading}>
+          {busy ? 'Locking…' : authed ? `Accept with ${coins(invite.stake)}` : 'Log in to accept'}
+        </button>
+      )}
+      <p className="text-[15px]">This invite stays open for {timeLeft(invite.secondsLeft * 1000)}.</p>
+    </Screen>
   );
 }

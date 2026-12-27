@@ -1,36 +1,36 @@
 'use client';
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { getBalance } from '@/services/wallet.service';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getBalance, topUpCoins } from '@/services/wallet.service';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from './AuthContext';
 
 type WalletContextValue = {
-  balance: number;
+  /** null until it has loaded */
+  balance: number | null;
   refresh: () => Promise<void>;
-  /** Phase-1 had local top-ups; in Phase 2 the only inputs are signup grants
-   *  and (later) crypto deposits. Kept as a no-op so old call sites compile. */
-  topUp: (_amount: number) => void;
+  /** Adds 500 free coins. Throws with a plain message if it fails. */
+  topUp: () => Promise<void>;
 };
 
 const WalletContext = createContext<WalletContextValue>({
-  balance: 0,
+  balance: null,
   refresh: async () => {},
-  topUp: () => {},
+  topUp: async () => {},
 });
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const { uid } = useAuth();
-  const [balance, setBalance] = useState(0);
+  const [balance, setBalance] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!uid) { setBalance(0); return; }
-    setBalance(await getBalance(uid));
+    if (!uid) { setBalance(null); return; }
+    try { setBalance(await getBalance(uid)); } catch { /* keep the last known balance */ }
   }, [uid]);
+
+  const topUp = useCallback(async () => { setBalance(await topUpCoins()); }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  // Live balance: every challenge mutation re-credits / re-debits this row, so a
-  // Postgres-changes subscription scoped to our user_id keeps the header honest.
   useEffect(() => {
     if (!uid) return;
     const channel = supabase
@@ -38,20 +38,16 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'wallets', filter: `user_id=eq.${uid}` },
-        (payload) => {
-          const next = (payload.new as { balance: number | string } | null)?.balance;
+        payload => {
+          const next = (payload.new as { balance?: number | string }).balance;
           if (next != null) setBalance(Number(next));
         },
       )
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { void supabase.removeChannel(channel); };
   }, [uid]);
 
-  return (
-    <WalletContext.Provider value={{ balance, refresh, topUp: () => {} }}>
-      {children}
-    </WalletContext.Provider>
-  );
+  return <WalletContext.Provider value={{ balance, refresh, topUp }}>{children}</WalletContext.Provider>;
 }
 
 export function useWallet() { return useContext(WalletContext); }

@@ -11,6 +11,7 @@ import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins, timeLeft } from '@/lib/format';
 import { gameByType, matchName } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
+import { isMath } from '@/lib/runs';
 import type { Invite } from '@/types/challenge';
 
 const CLOSED: Partial<Record<Invite['state'], [title: string, text: string]>> = {
@@ -80,9 +81,9 @@ export default function JoinPage() {
     <Screen mode="coins" back="/">
       <h1 className="title">{invite.creatorName} challenged you to {matchName(invite)}</h1>
       <p className="text-[17px]">
-        {game.how} {speed ? `You play live. ${speedRule(speed)} If your clock runs out, you lose.`
+        {game.how} {game.rule && `${game.rule} `}{speed ? `You play live. ${speedRule(speed)} If your clock runs out, you lose.`
           : game.live ? 'You play live, with 30 seconds for each turn.'
-          : `${invite.creatorName} has already played. You get ${invite.gameType === 'SLIDER_SHUFFLE' ? 'the same shuffled target, the same starting board' : 'exactly the same board'} and one run.`}
+          : `${invite.creatorName} has already played. You get ${invite.gameType === 'SLIDER_SHUFFLE' ? 'the same shuffled target, the same starting board' : isMath(invite.gameType) ? 'the same 20 questions, in the same order,' : 'exactly the same board'} and one run.`}
       </p>
       <Rows rows={[
         ['You put in', coins(invite.stake)],
@@ -101,7 +102,7 @@ export default function JoinPage() {
           {busy ? 'Locking…' : authed ? `Accept with ${coins(invite.stake)}` : 'Log in to accept'}
         </button>
       )}
-      <Link href={`/game/${game.slug}/practice?invite=${code}${invite.boardSize ? `&size=${invite.boardSize}` : ''}`} className="mode-practice flex min-h-[56px] items-center justify-center rounded-xl bg-ground px-4 text-lg font-extrabold text-ink">
+      <Link href={`/game/${game.slug}/practice?invite=${code}${invite.boardSize ? `&size=${invite.boardSize}` : ''}${invite.level ? `&level=${invite.level}` : ''}`} className="mode-practice flex min-h-[56px] items-center justify-center rounded-xl bg-ground px-4 text-lg font-extrabold text-ink">
         Try a practice game first
       </Link>
       <p className="text-[15px]">This invite stays open for {timeLeft(invite.secondsLeft * 1000)}.</p>

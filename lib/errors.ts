@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   NOT_YOUR_TURN: 'It is not your turn.',
   OUT_OF_TIME: 'Your time ran out.',
   INVALID_SIZE: 'Choose a board size.',
+  INVALID_LEVEL: 'Choose a level.',
   INVALID_SPEED: 'Choose a speed for the match.',
   DRAW_OFFER_WAIT: 'You can offer another draw in a few moves.',
   INVALID_MOVE: 'That move is not allowed.',

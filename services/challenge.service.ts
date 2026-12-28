@@ -1,12 +1,12 @@
 /**
  * Every action is a database function that checks the rules and moves the coins
- * in one step. See 0009_coins_mode.sql, 0011_chess.sql and 0012_more_async_games.sql in supabase/migrations.
+ * in one step. See 0009_coins_mode.sql, 0011_chess.sql and 0013_math_games_and_sudoku_levels.sql in supabase/migrations.
  */
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/errors';
 import type { Move } from '@/lib/chess';
 import type { Speed } from '@/lib/chess-speed';
-import type { GameType, Invite, MatchSummary, MatchView, RunStart } from '@/types/challenge';
+import type { GameType, Invite, Level, MatchSummary, MatchView, RunStart } from '@/types/challenge';
 
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -14,10 +14,11 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const createChallenge = (game: GameType, stake: number, rematchOf?: string, { speed, boardSize }: { speed?: Speed; boardSize?: number } = {}) =>
+export const createChallenge = (game: GameType, stake: number, rematchOf?: string, { speed, boardSize, level }: { speed?: Speed; boardSize?: number; level?: Level } = {}) =>
   call<string>('create_challenge', {
     p_game: game, p_stake: stake, p_rematch_of: rematchOf ?? null,
     ...(boardSize ? { p_board_size: boardSize } : {}),
+    ...(level ? { p_level: level } : {}),
     ...(!speed ? {} : 'moveSeconds' in speed ? { p_move_seconds: speed.moveSeconds }
       : { p_clock_seconds: speed.clockSeconds, p_increment_seconds: speed.incrementSeconds }),
   });

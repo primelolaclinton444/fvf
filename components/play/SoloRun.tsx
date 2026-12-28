@@ -66,6 +66,7 @@ export function SoloRun({ match, sync }: { match: MatchView; sync: () => Promise
             ? 'Your clock kept running while you were away. Carry on to finish.'
             : `${game.how} The board and the clock appear together after a short countdown. You get one run.`}
         </p>
+        {game.rule && !match.myStarted && <p className="font-bold">{game.rule}</p>}
         {match.target && !match.myStarted && <TargetPattern tiles={match.target} />}
         <ErrorNote>{err}</ErrorNote>
         <button className="btn" onClick={() => (match.myStarted ? void begin() : setCounting(true))}>{match.myStarted ? 'Carry on' : 'Start my run'}</button>

@@ -35,7 +35,7 @@ export function MathBoard({ grid, progress: answers, done, onProgress, clock }: 
     <>
       <div className="flex items-end justify-between">
         <div>
-          <div className="text-sm font-semibold">Sum</div>
+          <div className="text-sm font-semibold">Question</div>
           <div className="text-[44px] font-black leading-[1.1]">{done ? 'Done' : `${i + 1} of ${SUMS}`}</div>
         </div>
         {clock}

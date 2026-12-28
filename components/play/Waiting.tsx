@@ -6,6 +6,7 @@ import { cancelChallenge, setReady } from '@/services/challenge.service';
 import { speedName, speedOf, speedRule } from '@/lib/chess-speed';
 import { coins, runTime, timeLeft } from '@/lib/format';
 import { gameByType, matchName } from '@/lib/games';
+import { isMath } from '@/lib/runs';
 import type { MatchView } from '@/types/challenge';
 
 /** Everything between locking a stake and the game: sharing, waiting and Ready. */
@@ -31,7 +32,7 @@ export function Waiting({ match, serverNow, sync }: { match: MatchView; serverNo
         <p className="text-[17px]">
           {match.isRematch ? `${friend} will see your rematch when they open Play4Stakes. You can also send them the link.`
             : live ? 'Send the link and keep this page open. The match starts once you are both here and ready.'
-            : 'Now send the link. Your friend gets the same board. They only see your time after they finish.'}
+            : `Now send the link. Your friend gets the same ${isMath(match.gameType) ? '20 questions, in the same order' : 'board'}. They only see your time after they finish.`}
         </p>
         {live && <Seats friend={match.isRematch ? friend : 'Friend'} mine="Here" theirs="Not here yet" />}
         <ShareLink code={match.code} message={`I challenged you to ${game}${speed ? ` (${speedName(speed)}${'moveSeconds' in speed ? ' per move' : ''})` : ''} for ${coins(match.stake)} on Play4Stakes.`} />

@@ -7,7 +7,7 @@ import { SliderBoard } from '@/components/play/SliderBoard';
 import { SudokuBoard } from '@/components/play/SudokuBoard';
 import type { Run } from '@/components/play/useRun';
 import { runTime } from '@/lib/format';
-import { isSlider } from '@/lib/runs';
+import { isMath, isSlider } from '@/lib/runs';
 import type { GameType } from '@/types/challenge';
 
 /** 3, 2, 1, then calls `onZero` once. */
@@ -51,7 +51,7 @@ export function RunBoard({ type, run, onProgress }: { type: GameType; run: Run; 
   const props: BoardProps = {
     type, ...run.puzzle!, progress: run.progress, done: run.doneMs !== null, onProgress, clock: <Clock run={run} />,
   };
-  return type === 'MATH' ? <MathBoard {...props} />
+  return isMath(type) ? <MathBoard {...props} />
     : type === 'SUDOKU' ? <SudokuBoard {...props} />
     : isSlider(type) ? <SliderBoard {...props} />
     : <NumberBoard {...props} />;

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { Screen } from '@/components/ui/Screen';
+import { PracticeChess } from '@/components/practice/PracticeChess';
 import { PracticeConnect4 } from '@/components/practice/PracticeConnect4';
 import { PracticeRun } from '@/components/practice/PracticeRun';
 import { gameBySlug } from '@/lib/games';
@@ -16,7 +17,9 @@ export default function PracticePage({ params, searchParams }: {
 
   return (
     <Screen mode="practice" back={invite ? `/challenge/join/${invite}` : `/game/${game.slug}`} backLabel={invite ? 'Your invite' : game.name}>
-      {game.type === 'CONNECT4' ? <PracticeConnect4 invite={invite} /> : <PracticeRun type={game.type} invite={invite} />}
+      {game.type === 'CONNECT4' ? <PracticeConnect4 invite={invite} />
+        : game.type === 'CHESS' ? <PracticeChess invite={invite} />
+        : <PracticeRun type={game.type} invite={invite} />}
     </Screen>
   );
 }

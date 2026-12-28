@@ -12,6 +12,7 @@ import { gameBySlug } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
 
 const AMOUNTS = [25, 50, 100, 250];
+const MOVE_SECONDS = [5, 10, 30];
 
 export default function CreatePage() {
   const { game: slug } = useParams<{ game: string }>();
@@ -21,6 +22,7 @@ export default function CreatePage() {
   const router = useRouter();
   const rematchOf = params.get('rematch') ?? undefined;
   const [stake, setStake] = useState(() => AMOUNTS.find(a => a === Number(params.get('stake'))) ?? 50);
+  const [seconds, setSeconds] = useState(() => MOVE_SECONDS.find(s => s === Number(params.get('seconds'))) ?? 10);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const game = gameBySlug(slug);
@@ -28,13 +30,13 @@ export default function CreatePage() {
 
   const { fee, prize } = potFor(stake);
   const short = balance !== null && stake > balance;
-  const live = game.type === 'CONNECT4';
+  const chess = game.type === 'CHESS';
 
   const lock = async () => {
     if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
     setErr(''); setBusy(true);
     try {
-      const code = await createChallenge(game.type, stake, rematchOf);
+      const code = await createChallenge(game.type, stake, rematchOf, chess ? seconds : undefined);
       void refresh();
       router.replace(`/challenge/play/${code}`);
     } catch (e) {
@@ -52,6 +54,18 @@ export default function CreatePage() {
             className={`min-h-[60px] rounded-xl border-2 border-ink text-xl font-black ${a === stake ? 'bg-ink text-ground' : ''}`}>{a}</button>
         ))}
       </div>
+      {chess && (
+        <>
+          <h2 className="text-lg font-extrabold">Time for each move</h2>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Time for each move">
+            {MOVE_SECONDS.map(s => (
+              <button key={s} onClick={() => setSeconds(s)} aria-pressed={s === seconds}
+                className={`min-h-[60px] rounded-xl border-2 border-ink text-xl font-black ${s === seconds ? 'bg-ink text-ground' : ''}`}>{s} sec</button>
+            ))}
+          </div>
+          <p className="text-[15px]">The clock restarts on every move. If yours runs out, you lose.</p>
+        </>
+      )}
       <Rows rows={[
         ['You put in', coins(stake)],
         ['Your friend puts in', coins(stake)],
@@ -68,7 +82,7 @@ export default function CreatePage() {
       ) : (
         <button className="btn" onClick={lock} disabled={busy}>{busy ? 'Locking…' : authed ? `Lock ${coins(stake)}` : 'Log in to play'}</button>
       )}
-      <p className="text-center text-[15px]">{live ? 'Next, you invite your friend.' : 'Next, you play your run, then invite your friend.'}</p>
+      <p className="text-center text-[15px]">{game.live ? 'Next, you invite your friend.' : 'Next, you play your run, then invite your friend.'}</p>
     </Screen>
   );
 }

@@ -5,9 +5,9 @@ import { Board, Seat } from '@/components/play/Connect4';
 import { landingCell, winningCells } from '@/lib/connect4';
 import { computerMove, type Level } from '@/lib/connect4-ai';
 
-type Rival = Level | 'friend';
+export type Rival = Level | 'friend';
 
-const RIVALS: [rival: Rival, name: string, desc: string][] = [
+export const RIVALS: [rival: Rival, name: string, desc: string][] = [
   ['easy', 'Easy', 'The computer makes mistakes.'],
   ['medium', 'Medium', 'Blocks you and takes its chances.'],
   ['hard', 'Hard', 'Thinks several moves ahead.'],

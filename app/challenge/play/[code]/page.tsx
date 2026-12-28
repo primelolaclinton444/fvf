@@ -6,8 +6,8 @@ import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Screen } from '@/components/ui/Screen';
 import { Chess } from '@/components/play/Chess';
 import { Connect4 } from '@/components/play/Connect4';
-import { NumberRun } from '@/components/play/NumberRun';
 import { Result } from '@/components/play/Result';
+import { SoloRun } from '@/components/play/SoloRun';
 import { Waiting } from '@/components/play/Waiting';
 import { getMatch, settleIfLate } from '@/services/challenge.service';
 import { onMatchChange } from '@/lib/realtime';
@@ -101,7 +101,7 @@ export default function PlayPage() {
       {match.settled ? <Result match={match} />
         : match.chess && match.status === 'MATCH_ACTIVE' ? <Chess match={match} chess={match.chess} serverNow={serverNow} sync={sync} />
         : match.gameType === 'CONNECT4' && match.status === 'MATCH_ACTIVE' ? <Connect4 {...props} />
-        : !gameByType(match.gameType).live && !match.myDone ? <NumberRun key={match.code} match={match} sync={sync} />
+        : !gameByType(match.gameType).live && !match.myDone ? <SoloRun key={match.code} match={match} sync={sync} />
         : <Waiting {...props} />}
     </Screen>
   );

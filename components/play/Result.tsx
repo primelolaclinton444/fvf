@@ -6,6 +6,7 @@ import { DRAWS } from '@/lib/chess';
 import { speedOf, speedParam } from '@/lib/chess-speed';
 import { coins, runTime } from '@/lib/format';
 import { gameByType } from '@/lib/games';
+import { WRONG_ANSWER_MS } from '@/lib/runs';
 import type { MatchView } from '@/types/challenge';
 
 function describe(m: MatchView, friend: string): [title: string, text: string] {
@@ -48,8 +49,8 @@ export function Result({ match: m }: { match: MatchView }) {
       {m.chess && played && <ChessBoard position={{ ...m.chess, white: whiteToMove }} facing={m.chess.iAmWhite ?? true} last={m.chess.last} />}
       {m.myMs !== null && m.friendMs !== null && (
         <div className="grid grid-cols-2 gap-2.5">
-          {[['You', m.myMs], [friend, m.friendMs]].map(([name, ms], i) => (
-            <div key={i} className="panel"><div className="break-words">{name}</div><div className="text-[28px] font-black tabular-nums">{runTime(ms as number)}</div></div>
+          {[['You', m.myMs, m.myMistakes], [friend, m.friendMs, m.friendMistakes]].map(([name, ms, wrong], i) => (
+            <div key={i} className="panel"><div className="break-words">{name}</div><div className="text-[28px] font-black tabular-nums">{runTime(ms as number)}</div>{!!wrong && <div className="text-[15px]">{wrong} wrong, {(wrong as number) * WRONG_ANSWER_MS / 1000}s added</div>}</div>
           ))}
         </div>
       )}
@@ -78,5 +79,5 @@ function NextMatch({ match: m, friend, played, createPath }: { match: MatchView;
   if (m.rematch?.open) return <Link href={`/challenge/join/${m.rematch.code}`} className="btn">{friend} wants a rematch for {coins(m.rematch.stake)}</Link>;
   if (m.rematch) return <p className="panel text-center font-bold">{friend} is playing their rematch run. You can accept when they finish.</p>;
   const speed = speedOf(m);
-  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}`} className="btn">Rematch</Link>;
+  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}${m.boardSize ? `&size=${m.boardSize}` : ''}`} className="btn">Rematch</Link>;
 }

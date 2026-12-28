@@ -5,12 +5,14 @@ import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
+import { SizePicker } from '@/components/ui/SizePicker';
 import { createChallenge } from '@/services/challenge.service';
 import { DEFAULT_GAME_SPEED, DEFAULT_SPEED, GAME_SPEEDS, MOVE_SPEEDS, speedFromParam, speedName, speedRule } from '@/lib/chess-speed';
 import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins } from '@/lib/format';
 import { gameBySlug } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
+import { isSlider, sizeFromParam } from '@/lib/runs';
 
 const AMOUNTS = [25, 50, 100, 250];
 
@@ -23,6 +25,7 @@ export default function CreatePage() {
   const rematchOf = params.get('rematch') ?? undefined;
   const [stake, setStake] = useState(() => AMOUNTS.find(a => a === Number(params.get('stake'))) ?? 50);
   const [speed, setSpeed] = useState(() => speedFromParam(params.get('speed')));
+  const [size, setSize] = useState(() => sizeFromParam(params.get('size')));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const game = gameBySlug(slug);
@@ -31,13 +34,14 @@ export default function CreatePage() {
   const { fee, prize } = potFor(stake);
   const short = balance !== null && stake > balance;
   const chess = game.type === 'CHESS';
+  const slider = isSlider(game.type);
   const perMove = 'moveSeconds' in speed;
 
   const lock = async () => {
     if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
     setErr(''); setBusy(true);
     try {
-      const code = await createChallenge(game.type, stake, rematchOf, chess ? speed : undefined);
+      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined });
       void refresh();
       router.replace(`/challenge/play/${code}`);
     } catch (e) {
@@ -55,6 +59,13 @@ export default function CreatePage() {
             className={`min-h-[60px] rounded-xl border-2 border-ink text-xl font-black ${a === stake ? 'bg-ink text-ground' : ''}`}>{a}</button>
         ))}
       </div>
+      {slider && (
+        <>
+          <h2 className="text-lg font-extrabold">Board size</h2>
+          <SizePicker size={size} onPick={setSize} />
+          <p className="text-[15px]">{game.type === 'SLIDER_SHUFFLE' ? 'You both get the same shuffled target and the same starting board.' : 'You both get the same starting board.'}</p>
+        </>
+      )}
       {chess && (
         <>
           <h2 className="text-lg font-extrabold">Clock</h2>

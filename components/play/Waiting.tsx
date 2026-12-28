@@ -5,14 +5,15 @@ import { ShareLink } from '@/components/ui/ShareLink';
 import { cancelChallenge, setReady } from '@/services/challenge.service';
 import { speedName, speedOf, speedRule } from '@/lib/chess-speed';
 import { coins, runTime, timeLeft } from '@/lib/format';
-import { gameByType } from '@/lib/games';
+import { gameByType, matchName } from '@/lib/games';
 import type { MatchView } from '@/types/challenge';
 
 /** Everything between locking a stake and the game: sharing, waiting and Ready. */
 export function Waiting({ match, serverNow, sync }: { match: MatchView; serverNow: number; sync: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const { name: game, live } = gameByType(match.gameType);
+  const { live } = gameByType(match.gameType);
+  const game = matchName(match);
   const speed = speedOf(match);
   const friend = match.friendName ?? 'Your friend';
 

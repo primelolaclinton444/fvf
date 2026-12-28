@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Screen } from '@/components/ui/Screen';
 import { PracticeChess } from '@/components/practice/PracticeChess';
 import { PracticeConnect4 } from '@/components/practice/PracticeConnect4';
+import { PracticeLook } from '@/components/practice/PracticeLook';
 import { PracticeRun } from '@/components/practice/PracticeRun';
 import { PracticeRps } from '@/components/practice/PracticeRps';
 import { gameBySlug } from '@/lib/games';
@@ -23,6 +24,7 @@ export default function PracticePage({ params, searchParams }: {
       {game.type === 'CONNECT4' ? <PracticeConnect4 invite={invite} />
         : game.type === 'CHESS' ? <PracticeChess invite={invite} />
         : game.type === 'RPS' ? <PracticeRps invite={invite} startWins={winsFromParam(String(searchParams.wins))} />
+        : game.type === 'LOOK' ? <PracticeLook invite={invite} startWins={winsFromParam(String(searchParams.wins))} />
         : <PracticeRun type={game.type} invite={invite} 
             startSize={sizeFromParam(String(searchParams.size))} startLevel={levelFromParam(String(searchParams.level))} />}
     </Screen>

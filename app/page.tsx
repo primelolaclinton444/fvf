@@ -9,6 +9,7 @@ import { listMyMatches, settleIfLate } from '@/services/challenge.service';
 import { onMyMatchesChange } from '@/lib/realtime';
 import { coins } from '@/lib/format';
 import { Piece } from '@/components/play/ChessBoard';
+import { LookArt } from '@/components/play/LookTable';
 import { PickArt } from '@/components/play/RpsTable';
 import { GAMES, gameByType, matchName } from '@/lib/games';
 import { inviteCode } from '@/lib/paths';
@@ -23,7 +24,7 @@ function nextStep(m: MatchSummary): { text: string; yours: boolean } {
   if (gameByType(m.gameType).live) {
     if (m.status === 'AWAITING_OPPONENT') return { text: 'Waiting for a friend to join', yours: false };
     if (m.status === 'FULLY_FUNDED') return m.myReady ? { text: `Waiting for ${friend}`, yours: false } : { text: `${Friend} joined. Tap Ready`, yours: true };
-    if (m.gameType === 'RPS') return m.myTurn ? { text: 'Make your pick', yours: true } : { text: `Waiting for ${friend} to pick`, yours: false };
+    if (m.gameType === 'RPS' || m.gameType === 'LOOK') return m.myTurn ? { text: 'Make your pick', yours: true } : { text: `Waiting for ${friend} to pick`, yours: false };
     return m.myTurn ? { text: 'Your turn', yours: true } : { text: `Waiting for ${friend}'s move`, yours: false };
   }
   if (!m.myDone) return { text: 'Play your run', yours: true };
@@ -125,7 +126,7 @@ export default function HomePage() {
   );
 }
 
-const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS' | 'RPS'>, [cells: (number | string)[], lit: (number | string)[]]> = {
+const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS' | 'RPS' | 'LOOK'>, [cells: (number | string)[], lit: (number | string)[]]> = {
   SCOUT: [[7, 18, 3, 22, 11, 5, 14, 9, 20], [18, 5, 20]],
   DOWN: [[24, 6, 25, 13, 23, 2, 17, 8, 22], [25, 24, 23]],
   UP: [[3, 19, 1, 12, 2, 8, 16, 21, 4], [1, 2, 3]],
@@ -144,6 +145,13 @@ function GameArt({ type }: { type: GameType }) {
     return (
       <span aria-hidden="true" className="grid h-[102px] grid-cols-2 place-items-center">
         {PICKS.map((p, i) => <PickArt key={p} pick={p} className={`h-12 w-12 ${i === 0 ? 'col-span-2' : ''}`} />)}
+      </span>
+    );
+  }
+  if (type === 'LOOK') {
+    return (
+      <span aria-hidden="true" className="flex h-[102px] items-center justify-center gap-2">
+        <LookArt point way="RIGHT" className="h-14 w-14" /><LookArt point={false} way="RIGHT" className="h-14 w-14" />
       </span>
     );
   }

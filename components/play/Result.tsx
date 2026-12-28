@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { Rows } from '@/components/ui/Screen';
 import { Board } from '@/components/play/Connect4';
+import { LookReveal, LookRounds } from '@/components/play/LookTable';
 import { Reveal, RoundList } from '@/components/play/RpsTable';
 import { ChessBoard } from '@/components/play/ChessBoard';
 import { DRAWS } from '@/lib/chess';
 import { speedOf, speedParam } from '@/lib/chess-speed';
 import { coins, runTime } from '@/lib/format';
 import { gameByType } from '@/lib/games';
+import { wonBecause } from '@/lib/look';
 import { reason } from '@/lib/rps';
 import { WRONG_ANSWER_MS } from '@/lib/runs';
 import type { MatchView } from '@/types/challenge';
@@ -19,9 +21,10 @@ function describe(m: MatchView, friend: string): [title: string, text: string] {
     case 'NO_SHOW_REFUND': return ['The match did not start', 'You both have your coins back.'];
     case 'DRAW':
       if (m.rps) return ['No winner', 'Neither of you picked for two rounds in a row, so you both have your coins back.'];
+      if (m.look) return ['No winner', 'Neither of you picked for two turns in a row, so you both have your coins back.'];
       return ['Draw', m.chess ? DRAWS[m.chess.endedBy!] ?? '' : live ? 'Nobody got four in a row.' : 'You finished in exactly the same time.'];
     case 'FORFEIT':
-      if (m.rps) break;
+      if (m.rps || m.look) break;
       if (m.won) return ['You won', live ? `${friend} ran out of time.` : `${friend} did not finish their run.`];
       return [`${friend} won`, live ? 'Your clock ran out.' : 'You did not finish your run in time.'];
   }
@@ -30,9 +33,10 @@ function describe(m: MatchView, friend: string): [title: string, text: string] {
     return m.won ? ['You won', resigned ? `${friend} resigned.` : `Checkmate against ${friend}.`]
       : [`${friend} won`, resigned ? 'You resigned.' : `${friend} got checkmate.`];
   }
-  if (m.rps) {
-    const { rounds, myScore, friendScore } = m.rps;
-    const why = reason(rounds[rounds.length - 1], friend);
+  const scored = m.rps ?? m.look;
+  if (scored) {
+    const { myScore, friendScore } = scored;
+    const why = m.rps ? reason(m.rps.rounds[m.rps.rounds.length - 1], friend) : wonBecause(m.look!.turns[m.look!.turns.length - 1], friend);
     return [m.won ? 'You won' : `${friend} won`,
       m.winsNeeded === 1 ? why : `${m.won ? `${myScore} to ${friendScore}` : `${friendScore} to ${myScore}`}. In the last round: ${why}`];
   }
@@ -52,6 +56,11 @@ export function Result({ match: m }: { match: MatchView }) {
   // The turn number stays on the last move played, so checkmate falls on the other side.
   const whiteToMove = (m.turnNumber % 2 === 1) !== (m.chess?.endedBy === 'CHECKMATE');
 
+  const turns = m.look?.turns ?? [];
+  const end = turns[turns.length - 1];
+  // The turn that explains the result: a missed pick, or else the one catch of the last round.
+  const decider = end && (!end.mine || !end.theirs) ? end : turns.find(t => t.caught && t.round === end.round);
+
   return (
     <>
       <h1 className="title text-[48px]">{title}</h1>
@@ -60,6 +69,8 @@ export function Result({ match: m }: { match: MatchView }) {
       {m.chess && played && <ChessBoard position={{ ...m.chess, white: whiteToMove }} facing={m.chess.iAmWhite ?? true} last={m.chess.last} />}
       {m.rps && paid && <Reveal round={m.rps.rounds[m.rps.rounds.length - 1]} names={['You', friend]} />}
       {m.rps && played && m.rps.rounds.length > 1 && <RoundList rounds={m.rps.rounds} names={['You', friend]} />}
+      {decider && paid && <LookReveal turn={decider} names={['You', friend]} />}
+      {turns.length > 0 && played && <LookRounds turns={turns} names={['You', friend]} />}
       {m.myMs !== null && m.friendMs !== null && (
         <div className="grid grid-cols-2 gap-2.5">
           {[['You', m.myMs, m.myMistakes], [friend, m.friendMs, m.friendMistakes]].map(([name, ms, wrong], i) => (

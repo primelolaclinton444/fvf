@@ -23,7 +23,7 @@ export default function GamePage() {
 
       <Link href={`/game/${game.slug}/practice`} className={`mode-practice ${card}`}>
         <span className="block text-[22px] font-black">Practice</span>
-        <span className="block">{game.type === 'CONNECT4' ? 'Play the computer, or a friend on the same phone.' : 'Play a fresh board alone and try to beat your best time.'}</span>
+        <span className="block">{game.live ? 'Play the computer, or a friend on the same phone.' : 'Play a fresh board alone and try to beat your best time.'}</span>
         <span className="mt-2 block font-bold">Free. No account needed.</span>
       </Link>
 

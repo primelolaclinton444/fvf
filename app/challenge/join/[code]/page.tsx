@@ -78,8 +78,8 @@ export default function JoinPage() {
     <Screen mode="coins" back="/">
       <h1 className="title">{invite.creatorName} challenged you to {game.name}</h1>
       <p className="text-[17px]">
-        {game.how} {invite.gameType === 'CONNECT4'
-          ? 'You play live, with 30 seconds for each turn.'
+        {game.how} {game.live
+          ? `You play live, with ${invite.moveSeconds ?? 30} seconds for each ${invite.gameType === 'CHESS' ? 'move. Run out of time and you lose.' : 'turn.'}`
           : `${invite.creatorName} has already played. You get the same board and one run.`}
       </p>
       <Rows rows={[

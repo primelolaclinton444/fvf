@@ -8,6 +8,7 @@ import { ErrorNote, Screen } from '@/components/ui/Screen';
 import { listMyMatches, settleIfLate } from '@/services/challenge.service';
 import { onMyMatchesChange } from '@/lib/realtime';
 import { coins } from '@/lib/format';
+import { Piece } from '@/components/play/ChessBoard';
 import { GAMES, gameByType } from '@/lib/games';
 import { inviteCode } from '@/lib/paths';
 import type { GameType, MatchSummary } from '@/types/challenge';
@@ -17,7 +18,7 @@ function nextStep(m: MatchSummary): { text: string; yours: boolean } {
   const friend = m.friendName ?? 'your friend';
   const Friend = m.friendName ?? 'Your friend';
   if (m.invited) return { text: `${Friend} wants a rematch`, yours: true };
-  if (m.gameType === 'CONNECT4') {
+  if (gameByType(m.gameType).live) {
     if (m.status === 'AWAITING_OPPONENT') return { text: 'Waiting for a friend to join', yours: false };
     if (m.status === 'FULLY_FUNDED') return m.myReady ? { text: `Waiting for ${friend}`, yours: false } : { text: `${Friend} joined. Tap Ready`, yours: true };
     return m.myTurn ? { text: 'Your turn', yours: true } : { text: `Waiting for ${friend}'s move`, yours: false };
@@ -116,7 +117,7 @@ export default function HomePage() {
   );
 }
 
-const ART: Record<Exclude<GameType, 'CONNECT4'>, [cells: number[], lit: number[]]> = {
+const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS'>, [cells: number[], lit: number[]]> = {
   SCOUT: [[7, 18, 3, 22, 11, 5, 14, 9, 20], [18, 5, 20]],
   DOWN: [[24, 6, 25, 13, 23, 2, 17, 8, 22], [25, 24, 23]],
   UP: [[3, 19, 1, 12, 2, 8, 16, 21, 4], [1, 2, 3]],
@@ -128,6 +129,9 @@ function GameArt({ type }: { type: GameType }) {
       {type === 'CONNECT4'
         ? ['#E3EAF4', '#E3EAF4', '#FF7A3D', '#2B4C9B', '#FF7A3D', '#2B4C9B', '#FF7A3D', '#2B4C9B', '#2B4C9B'].map((bg, i) =>
             <span key={i} className="h-[30px] w-[30px] justify-self-center rounded-full" style={{ background: bg }} />)
+        : type === 'CHESS'
+        ? ['', 'k', '', 'N', '', 'q', '', 'P', ''].map((piece, i) =>
+            <span key={i} className={`flex h-[30px] items-center justify-center ${i % 2 ? 'bg-[#8FA9CC]' : 'bg-[#E3EAF4]'}`}>{piece && <Piece piece={piece} className="h-7 w-7" />}</span>)
         : ART[type][0].map(n =>
             <span key={n} className={`flex h-[30px] items-center justify-center rounded-md text-sm font-extrabold ${ART[type][1].includes(n) ? 'bg-[#FFD34E]' : 'bg-[#E3EAF4]'}`}>{n}</span>)}
     </span>

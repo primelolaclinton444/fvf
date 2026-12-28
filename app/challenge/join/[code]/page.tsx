@@ -9,9 +9,8 @@ import { acceptChallenge, getInvite } from '@/services/challenge.service';
 import { speedOf, speedRule } from '@/lib/chess-speed';
 import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins, timeLeft } from '@/lib/format';
-import { gameByType, matchName } from '@/lib/games';
+import { gameByType, lengthRule, matchName } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
-import { PICK_RULE, winsRule } from '@/lib/rps';
 import { isMath } from '@/lib/runs';
 import type { Invite } from '@/types/challenge';
 
@@ -83,7 +82,7 @@ export default function JoinPage() {
       <h1 className="title">{invite.creatorName} challenged you to {matchName(invite)}</h1>
       <p className="text-[17px]">
         {game.how} {game.rule && `${game.rule} `}{speed ? `You play live. ${speedRule(speed)} If your clock runs out, you lose.`
-          : invite.winsNeeded ? `You play live. ${winsRule(invite.winsNeeded)} ${PICK_RULE}`
+          : invite.winsNeeded ? `You play live. ${lengthRule(invite.gameType, invite.winsNeeded)}`
           : game.live ? 'You play live, with 30 seconds for each turn.'
           : `${invite.creatorName} has already played. You get ${invite.gameType === 'SLIDER_SHUFFLE' ? 'the same shuffled target, the same starting board' : isMath(invite.gameType) ? 'the same 20 questions, in the same order,' : 'exactly the same board'} and one run.`}
       </p>

@@ -10,9 +10,9 @@ import { createChallenge } from '@/services/challenge.service';
 import { DEFAULT_GAME_SPEED, DEFAULT_SPEED, GAME_SPEEDS, MOVE_SPEEDS, speedFromParam, speedName, speedRule } from '@/lib/chess-speed';
 import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins } from '@/lib/format';
-import { gameBySlug } from '@/lib/games';
+import { gameBySlug, lengthRule } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
-import { PICK_RULE, winsFromParam, winsRule } from '@/lib/rps';
+import { winsFromParam } from '@/lib/rps';
 import { isMath, isSlider, levelFromParam, sizeFromParam } from '@/lib/runs';
 
 const AMOUNTS = [25, 50, 100, 250];
@@ -39,14 +39,15 @@ export default function CreatePage() {
   const chess = game.type === 'CHESS';
   const sudoku = game.type === 'SUDOKU';
   const slider = isSlider(game.type);
-  const rps = game.type === 'RPS';
+  const look = game.type === 'LOOK';
+  const lengths = look || game.type === 'RPS';
   const perMove = 'moveSeconds' in speed;
 
   const lock = async () => {
     if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
     setErr(''); setBusy(true);
     try {
-      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined, level: sudoku ? level : undefined, wins: rps ? wins : undefined });
+      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined, level: sudoku ? level : undefined, wins: lengths ? wins : undefined });
       void refresh();
       router.replace(`/challenge/play/${code}`);
     } catch (e) {
@@ -79,11 +80,11 @@ export default function CreatePage() {
           <p className="text-[15px]">{game.type === 'SLIDER_SHUFFLE' ? 'You both get the same shuffled target and the same starting board.' : 'You both get the same starting board.'}</p>
         </>
       )}
-      {rps && (
+      {lengths && (
         <>
           <h2 className="text-lg font-extrabold">Match length</h2>
           <WinsPicker wins={wins} onPick={setWins} />
-          <p className="text-[15px]">{winsRule(wins)} {PICK_RULE}</p>
+          <p className="text-[15px]">{lengthRule(game.type, wins)}</p>
         </>
       )}
       {chess && (
@@ -112,7 +113,7 @@ export default function CreatePage() {
       ]} />
       <p className="text-[15px]">
         {chess ? `If nobody accepts, you get your full stake back. If it is a draw, you each get ${coins(chessDrawReturn(stake))} back, after the 10% fee.`
-          : rps ? 'If nobody accepts, or neither of you picks for two rounds in a row, you get your full stake back.'
+          : lengths ? `If nobody accepts, or neither of you picks for two ${look ? 'turns' : 'rounds'} in a row, you get your full stake back.`
           : 'If nobody accepts, or it is a draw, you get your full stake back.'}
       </p>
       <ErrorNote>{err}</ErrorNote>

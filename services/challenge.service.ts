@@ -1,12 +1,12 @@
 /**
  * Every action is a database function that checks the rules and moves the coins
- * in one step. See 0009, 0011, 0013 and 0014 in supabase/migrations.
+ * in one step. See 0009, 0011, 0013, 0014 and 0015 in supabase/migrations.
  */
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/errors';
 import type { Move } from '@/lib/chess';
 import type { Speed } from '@/lib/chess-speed';
-import type { GameType, Invite, Level, MatchSummary, MatchView, RpsPick, RunStart } from '@/types/challenge';
+import type { Direction, GameType, Invite, Level, MatchSummary, MatchView, RpsPick, RunStart } from '@/types/challenge';
 
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -45,6 +45,8 @@ export const offerDraw = (code: string) => call<void>('offer_draw', { p_code: co
 export const declineDraw = (code: string) => call<void>('decline_draw', { p_code: code });
 export const playRps = (code: string, round: number, pick: RpsPick) =>
   call<void>('play_rps', { p_code: code, p_round: round, p_pick: pick });
+export const playLook = (code: string, turn: number, pick: Direction) =>
+  call<void>('play_look', { p_code: code, p_turn: turn, p_pick: pick });
 
 /** Asks the database to settle a match whose deadline has passed. Safe to repeat. */
 export const settleIfLate = (code: string) => call<void>('adjudicate', { p_code: code });

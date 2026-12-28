@@ -1,10 +1,12 @@
 import type { ChessEnd } from '@/lib/chess';
+import type { LookTurn } from '@/lib/look';
 import type { Round } from '@/lib/rps';
 
 export type GameType =
   | 'SCOUT' | 'DOWN' | 'UP' | 'DOWN50' | 'UP50' | 'MATH' | 'SUMMER_TIME' | 'MINUS_MADNESS' | 'SUDOKU' | 'SLIDER' | 'SLIDER_SHUFFLE'
-  | 'CONNECT4' | 'CHESS' | 'RPS';
+  | 'CONNECT4' | 'CHESS' | 'RPS' | 'LOOK';
 export type RpsPick = 'ROCK' | 'PAPER' | 'SCISSORS';
+export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 export type Level = 'EASY' | 'MEDIUM' | 'HARD';
 export type Mode = 'practice' | 'coins' | 'live';
 
@@ -31,7 +33,7 @@ export type Invite = {
   boardSize?: number | null;
   /** Sudoku only. */
   level?: Level | null;
-  /** Rock Paper Scissors only: rounds to win. */
+  /** Rock Paper Scissors and Made You Look only: rounds to win. */
   winsNeeded?: number | null;
   creatorName: string;
   secondsLeft: number;
@@ -64,7 +66,7 @@ export type MatchView = {
   /** Sudoku only. */
   level?: Level | null;
   target?: number[] | null;
-  /** Rock Paper Scissors only: rounds to win. */
+  /** Rock Paper Scissors and Made You Look only: rounds to win. */
   winsNeeded?: number | null;
   myReady: boolean;
   friendReady: boolean;
@@ -78,6 +80,7 @@ export type MatchView = {
   incrementSeconds: number;
   chess: ChessView | null;
   rps?: RpsView | null;
+  look?: LookView | null;
   settled: boolean;
   result: ResultType | null;
   won: boolean;
@@ -113,6 +116,20 @@ export type RpsView = {
   rounds: Round[];
 };
 
+export type LookView = {
+  myScore: number;
+  friendScore: number;
+  /** This turn. A friend's pick is not sent until both are in. */
+  myPick: Direction | null;
+  friendPicked: boolean;
+  /** Whether I point this turn, or look. null until the match starts. */
+  iPoint: boolean | null;
+  /** Counts replayed rounds too. */
+  round: number;
+  /** Turns that are over, oldest first. */
+  turns: LookTurn[];
+};
+
 /** `my_matches`: an unfinished match on the home screen. */
 export type MatchSummary = {
   code: string;
@@ -120,7 +137,7 @@ export type MatchSummary = {
   boardSize?: number | null;
   /** Sudoku only. */
   level?: Level | null;
-  /** Rock Paper Scissors only: rounds to win. */
+  /** Rock Paper Scissors and Made You Look only: rounds to win. */
   winsNeeded?: number | null;
   stake: number;
   status: ChallengeStatus;

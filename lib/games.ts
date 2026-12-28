@@ -1,5 +1,6 @@
 import { levelName, sizeName } from '@/lib/runs';
-import { winsName } from '@/lib/rps';
+import { LOOK_RULE } from '@/lib/look';
+import { PICK_RULE, winsName, winsRule } from '@/lib/rps';
 import type { GameType, Level } from '@/types/challenge';
 
 const MATH_RULE = 'You get one try at each. A wrong answer adds 5 seconds.';
@@ -38,10 +39,15 @@ export const GAMES: Game[] = [
     how: 'Take turns moving. Trap the other king to win.', live: true },
   { type: 'RPS', slug: 'rock-paper-scissors', name: 'Rock Paper Scissors', short: 'Pick in secret, reveal together',
     how: 'You both pick in secret. Rock breaks scissors, scissors cut paper, and paper covers rock.', live: true },
+  { type: 'LOOK', slug: 'made-you-look', name: 'Made You Look', short: 'Point where they look',
+    how: 'One of you points and the other looks away, both in secret. Point where they look and you catch them. You take one turn each at pointing, and if only one of you gets a catch, they win the round.', live: true },
 ];
 
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug?.toLowerCase());
 export const gameByType = (type: GameType) => GAMES.find(g => g.type === type)!;
+
+/** How a match with a chosen length is won, for Rock Paper Scissors and Made You Look. */
+export const lengthRule = (type: GameType, wins: number) => `${winsRule(wins)} ${type === 'LOOK' ? LOOK_RULE : PICK_RULE}`;
 
 /** The name of a match, such as "Hard Sudoku", "Slider Shuffle 4x4" or "Rock Paper Scissors (Best of 5)". */
 export const matchName = ({ gameType, boardSize, level, winsNeeded }: {

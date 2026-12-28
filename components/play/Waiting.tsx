@@ -5,8 +5,7 @@ import { ShareLink } from '@/components/ui/ShareLink';
 import { cancelChallenge, setReady } from '@/services/challenge.service';
 import { speedName, speedOf, speedRule } from '@/lib/chess-speed';
 import { coins, runTime, timeLeft } from '@/lib/format';
-import { gameByType, matchName } from '@/lib/games';
-import { PICK_RULE, winsRule } from '@/lib/rps';
+import { gameByType, lengthRule, matchName } from '@/lib/games';
 import { isMath } from '@/lib/runs';
 import type { MatchView } from '@/types/challenge';
 
@@ -50,7 +49,7 @@ export function Waiting({ match, serverNow, sync }: { match: MatchView; serverNo
     return (
       <>
         <h1 className="title">{match.myReady ? `Waiting for ${friend} to tap Ready` : `You and ${friend} are in`}</h1>
-        <p className="text-[17px]">Both stakes are locked. The match starts when you have both tapped Ready.{speed && ` ${speedRule(speed)}`}{match.winsNeeded && ` ${winsRule(match.winsNeeded)} ${PICK_RULE}`}</p>
+        <p className="text-[17px]">Both stakes are locked. The match starts when you have both tapped Ready.{speed && ` ${speedRule(speed)}`}{match.winsNeeded && ` ${lengthRule(match.gameType, match.winsNeeded)}`}</p>
         <Seats friend={friend} mine={match.myReady ? 'Ready' : 'Not ready yet'} theirs={match.friendReady ? 'Ready' : 'Not ready yet'} />
         {!match.myReady && <button className="btn" disabled={busy} onClick={() => act(() => setReady(match.code))}>I&apos;m ready</button>}
         <ErrorNote>{err}</ErrorNote>

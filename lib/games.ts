@@ -1,9 +1,10 @@
 import { levelName, sizeName } from '@/lib/runs';
+import { winsName } from '@/lib/rps';
 import type { GameType, Level } from '@/types/challenge';
 
 const MATH_RULE = 'You get one try at each. A wrong answer adds 5 seconds.';
 
-/** `live` games need both players there at once, taking turns against a clock. */
+/** `live` games need both players there at once, playing against a clock. */
 export type Game = { type: GameType; slug: string; name: string; short: string; how: string; live: boolean; tagline?: string; rule?: string };
 
 export const GAMES: Game[] = [
@@ -35,11 +36,16 @@ export const GAMES: Game[] = [
     how: 'Take turns dropping discs. The first to line up four wins.', live: true },
   { type: 'CHESS', slug: 'chess', name: 'Chess', short: 'Checkmate, against the clock',
     how: 'Take turns moving. Trap the other king to win.', live: true },
+  { type: 'RPS', slug: 'rock-paper-scissors', name: 'Rock Paper Scissors', short: 'Pick in secret, reveal together',
+    how: 'You both pick in secret. Rock breaks scissors, scissors cut paper, and paper covers rock.', live: true },
 ];
 
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug?.toLowerCase());
 export const gameByType = (type: GameType) => GAMES.find(g => g.type === type)!;
 
-/** The name of a match, such as "Hard Sudoku" or "Slider Shuffle 4x4". */
-export const matchName = ({ gameType, boardSize, level }: { gameType: GameType; boardSize?: number | null; level?: Level | null }) =>
-  (level ? `${levelName(level)} ` : '') + gameByType(gameType).name + (boardSize ? ` ${sizeName(boardSize)}` : '');
+/** The name of a match, such as "Hard Sudoku", "Slider Shuffle 4x4" or "Rock Paper Scissors (First to 3)". */
+export const matchName = ({ gameType, boardSize, level, winsNeeded }: {
+  gameType: GameType; boardSize?: number | null; level?: Level | null; winsNeeded?: number | null;
+}) =>
+  (level ? `${levelName(level)} ` : '') + gameByType(gameType).name + (boardSize ? ` ${sizeName(boardSize)}` : '')
+  + (winsNeeded ? ` (${winsName(winsNeeded)})` : '');

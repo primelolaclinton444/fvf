@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
-import { LevelPicker, SizePicker } from '@/components/ui/Pickers';
+import { LevelPicker, SizePicker, WinsPicker } from '@/components/ui/Pickers';
 import { createChallenge } from '@/services/challenge.service';
 import { DEFAULT_GAME_SPEED, DEFAULT_SPEED, GAME_SPEEDS, MOVE_SPEEDS, speedFromParam, speedName, speedRule } from '@/lib/chess-speed';
 import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins } from '@/lib/format';
 import { gameBySlug } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
+import { PICK_RULE, winsFromParam, winsRule } from '@/lib/rps';
 import { isMath, isSlider, levelFromParam, sizeFromParam } from '@/lib/runs';
 
 const AMOUNTS = [25, 50, 100, 250];
@@ -27,6 +28,7 @@ export default function CreatePage() {
   const [speed, setSpeed] = useState(() => speedFromParam(params.get('speed')));
   const [size, setSize] = useState(() => sizeFromParam(params.get('size')));
   const [level, setLevel] = useState(() => levelFromParam(params.get('level')));
+  const [wins, setWins] = useState(() => winsFromParam(params.get('wins')));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const game = gameBySlug(slug);
@@ -37,13 +39,14 @@ export default function CreatePage() {
   const chess = game.type === 'CHESS';
   const sudoku = game.type === 'SUDOKU';
   const slider = isSlider(game.type);
+  const rps = game.type === 'RPS';
   const perMove = 'moveSeconds' in speed;
 
   const lock = async () => {
     if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
     setErr(''); setBusy(true);
     try {
-      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined, level: sudoku ? level : undefined });
+      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined, level: sudoku ? level : undefined, wins: rps ? wins : undefined });
       void refresh();
       router.replace(`/challenge/play/${code}`);
     } catch (e) {
@@ -76,6 +79,13 @@ export default function CreatePage() {
           <p className="text-[15px]">{game.type === 'SLIDER_SHUFFLE' ? 'You both get the same shuffled target and the same starting board.' : 'You both get the same starting board.'}</p>
         </>
       )}
+      {rps && (
+        <>
+          <h2 className="text-lg font-extrabold">Match length</h2>
+          <WinsPicker wins={wins} onPick={setWins} />
+          <p className="text-[15px]">{winsRule(wins)} {PICK_RULE}</p>
+        </>
+      )}
       {chess && (
         <>
           <h2 className="text-lg font-extrabold">Clock</h2>
@@ -102,6 +112,7 @@ export default function CreatePage() {
       ]} />
       <p className="text-[15px]">
         {chess ? `If nobody accepts, you get your full stake back. If it is a draw, you each get ${coins(chessDrawReturn(stake))} back, after the 10% fee.`
+          : rps ? 'If nobody accepts, or neither of you picks for two rounds in a row, you get your full stake back.'
           : 'If nobody accepts, or it is a draw, you get your full stake back.'}
       </p>
       <ErrorNote>{err}</ErrorNote>

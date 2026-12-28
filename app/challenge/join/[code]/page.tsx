@@ -11,6 +11,7 @@ import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins, timeLeft } from '@/lib/format';
 import { gameByType, matchName } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
+import { PICK_RULE, winsRule } from '@/lib/rps';
 import { isMath } from '@/lib/runs';
 import type { Invite } from '@/types/challenge';
 
@@ -82,6 +83,7 @@ export default function JoinPage() {
       <h1 className="title">{invite.creatorName} challenged you to {matchName(invite)}</h1>
       <p className="text-[17px]">
         {game.how} {game.rule && `${game.rule} `}{speed ? `You play live. ${speedRule(speed)} If your clock runs out, you lose.`
+          : invite.winsNeeded ? `You play live. ${winsRule(invite.winsNeeded)} ${PICK_RULE}`
           : game.live ? 'You play live, with 30 seconds for each turn.'
           : `${invite.creatorName} has already played. You get ${invite.gameType === 'SLIDER_SHUFFLE' ? 'the same shuffled target, the same starting board' : isMath(invite.gameType) ? 'the same 20 questions, in the same order,' : 'exactly the same board'} and one run.`}
       </p>
@@ -102,7 +104,7 @@ export default function JoinPage() {
           {busy ? 'Locking…' : authed ? `Accept with ${coins(invite.stake)}` : 'Log in to accept'}
         </button>
       )}
-      <Link href={`/game/${game.slug}/practice?invite=${code}${invite.boardSize ? `&size=${invite.boardSize}` : ''}${invite.level ? `&level=${invite.level}` : ''}`} className="mode-practice flex min-h-[56px] items-center justify-center rounded-xl bg-ground px-4 text-lg font-extrabold text-ink">
+      <Link href={`/game/${game.slug}/practice?invite=${code}${invite.boardSize ? `&size=${invite.boardSize}` : ''}${invite.level ? `&level=${invite.level}` : ''}${invite.winsNeeded ? `&wins=${invite.winsNeeded}` : ''}`} className="mode-practice flex min-h-[56px] items-center justify-center rounded-xl bg-ground px-4 text-lg font-extrabold text-ink">
         Try a practice game first
       </Link>
       <p className="text-[15px]">This invite stays open for {timeLeft(invite.secondsLeft * 1000)}.</p>

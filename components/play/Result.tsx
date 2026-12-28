@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { Rows } from '@/components/ui/Screen';
 import { Board } from '@/components/play/Connect4';
+import { Reveal, RoundList } from '@/components/play/RpsTable';
 import { ChessBoard } from '@/components/play/ChessBoard';
 import { DRAWS } from '@/lib/chess';
 import { speedOf, speedParam } from '@/lib/chess-speed';
 import { coins, runTime } from '@/lib/format';
 import { gameByType } from '@/lib/games';
+import { reason } from '@/lib/rps';
 import { WRONG_ANSWER_MS } from '@/lib/runs';
 import type { MatchView } from '@/types/challenge';
 
@@ -15,8 +17,11 @@ function describe(m: MatchView, friend: string): [title: string, text: string] {
     case 'CANCELLED': return ['Challenge cancelled', 'Your coins are back in your balance.'];
     case 'REFUND': return ['Nobody accepted in time', 'Your coins are back in your balance.'];
     case 'NO_SHOW_REFUND': return ['The match did not start', 'You both have your coins back.'];
-    case 'DRAW': return ['Draw', m.chess ? DRAWS[m.chess.endedBy!] ?? '' : live ? 'Nobody got four in a row.' : 'You finished in exactly the same time.'];
+    case 'DRAW':
+      if (m.rps) return ['No winner', 'Neither of you picked for two rounds in a row, so you both have your coins back.'];
+      return ['Draw', m.chess ? DRAWS[m.chess.endedBy!] ?? '' : live ? 'Nobody got four in a row.' : 'You finished in exactly the same time.'];
     case 'FORFEIT':
+      if (m.rps) break;
       if (m.won) return ['You won', live ? `${friend} ran out of time.` : `${friend} did not finish their run.`];
       return [`${friend} won`, live ? 'Your clock ran out.' : 'You did not finish your run in time.'];
   }
@@ -24,6 +29,12 @@ function describe(m: MatchView, friend: string): [title: string, text: string] {
     const resigned = m.chess.endedBy === 'RESIGNED';
     return m.won ? ['You won', resigned ? `${friend} resigned.` : `Checkmate against ${friend}.`]
       : [`${friend} won`, resigned ? 'You resigned.' : `${friend} got checkmate.`];
+  }
+  if (m.rps) {
+    const { rounds, myScore, friendScore } = m.rps;
+    const why = reason(rounds[rounds.length - 1], friend);
+    return [m.won ? 'You won' : `${friend} won`,
+      m.winsNeeded === 1 ? why : `${m.won ? `${myScore} to ${friendScore}` : `${friendScore} to ${myScore}`}. In the last round: ${why}`];
   }
   if (live) return m.won ? ['You won', `Four in a row against ${friend}.`] : [`${friend} won`, `${friend} got four in a row.`];
   const gap = runTime(Math.abs((m.myMs ?? 0) - (m.friendMs ?? 0)));
@@ -47,6 +58,8 @@ export function Result({ match: m }: { match: MatchView }) {
       <p className="text-lg">{text}</p>
       {m.board && played && <Board board={m.board} me={m.isCreator ? 1 : 2} />}
       {m.chess && played && <ChessBoard position={{ ...m.chess, white: whiteToMove }} facing={m.chess.iAmWhite ?? true} last={m.chess.last} />}
+      {m.rps && paid && <Reveal round={m.rps.rounds[m.rps.rounds.length - 1]} names={['You', friend]} />}
+      {m.rps && played && m.rps.rounds.length > 1 && <RoundList rounds={m.rps.rounds} names={['You', friend]} />}
       {m.myMs !== null && m.friendMs !== null && (
         <div className="grid grid-cols-2 gap-2.5">
           {[['You', m.myMs, m.myMistakes], [friend, m.friendMs, m.friendMistakes]].map(([name, ms, wrong], i) => (
@@ -79,5 +92,5 @@ function NextMatch({ match: m, friend, played, createPath }: { match: MatchView;
   if (m.rematch?.open) return <Link href={`/challenge/join/${m.rematch.code}`} className="btn">{friend} wants a rematch for {coins(m.rematch.stake)}</Link>;
   if (m.rematch) return <p className="panel text-center font-bold">{friend} is playing their rematch run. You can accept when they finish.</p>;
   const speed = speedOf(m);
-  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}${m.boardSize ? `&size=${m.boardSize}` : ''}${m.level ? `&level=${m.level}` : ''}`} className="btn">Rematch</Link>;
+  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}${m.boardSize ? `&size=${m.boardSize}` : ''}${m.level ? `&level=${m.level}` : ''}${m.winsNeeded ? `&wins=${m.winsNeeded}` : ''}`} className="btn">Rematch</Link>;
 }

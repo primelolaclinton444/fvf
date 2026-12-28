@@ -6,6 +6,7 @@ import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Screen } from '@/components/ui/Screen';
 import { Chess } from '@/components/play/Chess';
 import { Connect4 } from '@/components/play/Connect4';
+import { Rps } from '@/components/play/Rps';
 import { Result } from '@/components/play/Result';
 import { SoloRun } from '@/components/play/SoloRun';
 import { Waiting } from '@/components/play/Waiting';
@@ -57,9 +58,9 @@ export default function PlayPage() {
   }, [authed, loading, code, router, sync]);
 
   // Live updates can drop, so check regularly too.
-  // Chess checks most often, because a late update eats into a 5 second move.
+  // Chess and Rock Paper Scissors check most often, because a late update eats into a short clock.
   const pause = !match || match.settled || !gameByType(match.gameType).live ? 4000
-    : match.gameType === 'CHESS' && match.status === 'MATCH_ACTIVE' ? 700 : 1500;
+    : (match.chess || match.rps) && match.status === 'MATCH_ACTIVE' ? 700 : 1500;
   useEffect(() => {
     if (!authed) return;
     const timer = setInterval(() => { if (!document.hidden) void sync(); }, pause);
@@ -76,8 +77,8 @@ export default function PlayPage() {
   // When a deadline passes, ask for the result instead of waiting for the timer.
   const serverNow = now + skew.current;
   const deadline = match ? deadlineOf(match) : null;
-  // A per-move chess clock allows one second for the connection, so wait for that to pass too.
-  const late = deadline !== null && serverNow > deadline + (match?.moveSeconds ? 2000 : 1000);
+  // Per-move chess clocks and Rock Paper Scissors allow one second for the connection, so wait for that to pass too.
+  const late = deadline !== null && serverNow > deadline + (match?.moveSeconds || match?.rps ? 2000 : 1000);
   useEffect(() => { if (late) void settleIfLate(code).then(sync).catch(() => {}); }, [late, deadline, code, sync]);
 
   useEffect(() => { if (match?.settled) void refresh(); }, [match?.settled, refresh]);
@@ -100,6 +101,7 @@ export default function PlayPage() {
       {problem}
       {match.settled ? <Result match={match} />
         : match.chess && match.status === 'MATCH_ACTIVE' ? <Chess match={match} chess={match.chess} serverNow={serverNow} sync={sync} />
+        : match.rps && match.status === 'MATCH_ACTIVE' ? <Rps match={match} rps={match.rps} serverNow={serverNow} sync={sync} />
         : match.gameType === 'CONNECT4' && match.status === 'MATCH_ACTIVE' ? <Connect4 {...props} />
         : !gameByType(match.gameType).live && !match.myDone ? <SoloRun key={match.code} match={match} sync={sync} />
         : <Waiting {...props} />}

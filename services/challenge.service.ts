@@ -1,12 +1,12 @@
 /**
  * Every action is a database function that checks the rules and moves the coins
- * in one step. See 0009_coins_mode.sql, 0011_chess.sql and 0013_math_games_and_sudoku_levels.sql in supabase/migrations.
+ * in one step. See 0009, 0011, 0013 and 0014 in supabase/migrations.
  */
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/errors';
 import type { Move } from '@/lib/chess';
 import type { Speed } from '@/lib/chess-speed';
-import type { GameType, Invite, Level, MatchSummary, MatchView, RunStart } from '@/types/challenge';
+import type { GameType, Invite, Level, MatchSummary, MatchView, RpsPick, RunStart } from '@/types/challenge';
 
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -14,11 +14,12 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const createChallenge = (game: GameType, stake: number, rematchOf?: string, { speed, boardSize, level }: { speed?: Speed; boardSize?: number; level?: Level } = {}) =>
+export const createChallenge = (game: GameType, stake: number, rematchOf?: string, { speed, boardSize, level, wins }: { speed?: Speed; boardSize?: number; level?: Level; wins?: number } = {}) =>
   call<string>('create_challenge', {
     p_game: game, p_stake: stake, p_rematch_of: rematchOf ?? null,
     ...(boardSize ? { p_board_size: boardSize } : {}),
     ...(level ? { p_level: level } : {}),
+    ...(wins ? { p_wins: wins } : {}),
     ...(!speed ? {} : 'moveSeconds' in speed ? { p_move_seconds: speed.moveSeconds }
       : { p_clock_seconds: speed.clockSeconds, p_increment_seconds: speed.incrementSeconds }),
   });
@@ -42,6 +43,8 @@ export const resignChess = (code: string) => call<void>('resign_chess', { p_code
 /** Also agrees to an offer your friend has made. */
 export const offerDraw = (code: string) => call<void>('offer_draw', { p_code: code });
 export const declineDraw = (code: string) => call<void>('decline_draw', { p_code: code });
+export const playRps = (code: string, round: number, pick: RpsPick) =>
+  call<void>('play_rps', { p_code: code, p_round: round, p_pick: pick });
 
 /** Asks the database to settle a match whose deadline has passed. Safe to repeat. */
 export const settleIfLate = (code: string) => call<void>('adjudicate', { p_code: code });

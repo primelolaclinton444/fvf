@@ -5,15 +5,15 @@ import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
-import { LevelPicker, SizePicker, WinsPicker } from '@/components/ui/Pickers';
+import { HanoiPicker, LevelPicker, SizePicker, WinsPicker } from '@/components/ui/Pickers';
 import { createChallenge } from '@/services/challenge.service';
 import { DEFAULT_GAME_SPEED, DEFAULT_SPEED, GAME_SPEEDS, MOVE_SPEEDS, speedFromParam, speedName, speedRule } from '@/lib/chess-speed';
 import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins } from '@/lib/format';
-import { gameBySlug, lengthRule } from '@/lib/games';
+import { gameBySlug, gameByType, lengthRule } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
 import { winsFromParam } from '@/lib/rps';
-import { isMath, isSlider, levelFromParam, sizeFromParam } from '@/lib/runs';
+import { hasLevels, isHanoi, isMath, isSlider, levelFromParam, levelRule, sizeFromParam } from '@/lib/runs';
 
 const AMOUNTS = [25, 50, 100, 250];
 
@@ -31,13 +31,14 @@ export default function CreatePage() {
   const [wins, setWins] = useState(() => winsFromParam(params.get('wins')));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const game = gameBySlug(slug);
-  if (!game) notFound();
+  const [type, setType] = useState(() => gameBySlug(slug)?.type);
+  if (!type) notFound();
+  const game = gameByType(type);
 
   const { fee, prize } = potFor(stake);
   const short = balance !== null && stake > balance;
   const chess = game.type === 'CHESS';
-  const sudoku = game.type === 'SUDOKU';
+  const levels = hasLevels(game.type);
   const slider = isSlider(game.type);
   const look = game.type === 'LOOK';
   const lengths = look || game.type === 'RPS';
@@ -47,7 +48,7 @@ export default function CreatePage() {
     if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
     setErr(''); setBusy(true);
     try {
-      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined, level: sudoku ? level : undefined, wins: lengths ? wins : undefined });
+      const code = await createChallenge(game.type, stake, rematchOf, { speed: chess ? speed : undefined, boardSize: slider ? size : undefined, level: levels ? level : undefined, wins: lengths ? wins : undefined });
       void refresh();
       router.replace(`/challenge/play/${code}`);
     } catch (e) {
@@ -65,11 +66,17 @@ export default function CreatePage() {
             className={`min-h-[60px] rounded-xl border-2 border-ink text-xl font-black ${a === stake ? 'bg-ink text-ground' : ''}`}>{a}</button>
         ))}
       </div>
-      {sudoku && (
+      {isHanoi(game.type) && (
+        <>
+          <h2 className="text-lg font-extrabold">Starting discs</h2>
+          <HanoiPicker type={game.type} onPick={setType} />
+        </>
+      )}
+      {levels && (
         <>
           <h2 className="text-lg font-extrabold">Level</h2>
           <LevelPicker level={level} onPick={setLevel} />
-          <p className="text-[15px]">You both get the same puzzle.</p>
+          <p className="text-[15px]">{levelRule(game.type, level)} You both get exactly the same puzzle.</p>
         </>
       )}
       {isMath(game.type) && <p className="text-[15px]">You both get the same 20 questions, in the same order.</p>}

@@ -9,6 +9,8 @@ import { listMyMatches, settleIfLate } from '@/services/challenge.service';
 import { onMyMatchesChange } from '@/lib/realtime';
 import { coins } from '@/lib/format';
 import { Piece } from '@/components/play/ChessBoard';
+import { HanoiArt } from '@/components/play/HanoiBoard';
+import { LinkArt } from '@/components/play/LinkBoard';
 import { LookArt } from '@/components/play/LookTable';
 import { PickArt } from '@/components/play/RpsTable';
 import { GAMES, gameByType, matchName } from '@/lib/games';
@@ -101,7 +103,7 @@ export default function HomePage() {
         <section key={String(live)} className="flex flex-col gap-2.5">
           <h2 className="text-lg font-extrabold">{live ? 'Live, both there at once' : 'Play any time, best result wins'}</h2>
           <div className="grid grid-cols-2 gap-3">
-            {GAMES.filter(g => g.live === live).map(g => (
+            {GAMES.filter(g => g.live === live && !g.variantOf).map(g => (
               <Link key={g.slug} href={`/game/${g.slug}`} className="flex flex-col gap-2.5 rounded-2xl bg-white p-3.5">
                 <GameArt type={g.type} />
                 <span>
@@ -126,7 +128,7 @@ export default function HomePage() {
   );
 }
 
-const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS' | 'RPS' | 'LOOK'>, [cells: (number | string)[], lit: (number | string)[]]> = {
+const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS' | 'RPS' | 'LOOK' | 'HANOI' | 'HANOI_SHUFFLE' | 'LINK'>, [cells: (number | string)[], lit: (number | string)[]]> = {
   SCOUT: [[7, 18, 3, 22, 11, 5, 14, 9, 20], [18, 5, 20]],
   DOWN: [[24, 6, 25, 13, 23, 2, 17, 8, 22], [25, 24, 23]],
   UP: [[3, 19, 1, 12, 2, 8, 16, 21, 4], [1, 2, 3]],
@@ -141,6 +143,8 @@ const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS' | 'RPS' | 'LOOK'>, [cel
 };
 
 function GameArt({ type }: { type: GameType }) {
+  if (type === 'HANOI' || type === 'HANOI_SHUFFLE') return <HanoiArt />;
+  if (type === 'LINK') return <LinkArt />;
   if (type === 'RPS') {
     return (
       <span aria-hidden="true" className="grid h-[102px] grid-cols-2 place-items-center">

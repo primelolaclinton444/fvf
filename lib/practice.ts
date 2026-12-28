@@ -1,7 +1,7 @@
 import type { GameType } from '@/types/challenge';
 
 // Best times stay on this device. Storage can be blocked, and practice still works without it.
-/** `variant` is a slider size or a Sudoku level, each with its own best time. */
+/** `variant` is a slider size or a level, each with its own best time. */
 const key = (type: GameType, variant: number | string | null) => `p4s_best_${type}${variant ? `_${variant}` : ''}`;
 
 export function readBest(type: GameType, variant: number | string | null): number | null {

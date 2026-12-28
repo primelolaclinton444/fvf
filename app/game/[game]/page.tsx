@@ -18,7 +18,9 @@ export default function GamePage() {
   return (
     <Screen back="/">
       <h1 className="title">{game.name}</h1>
+      {game.tagline && <p className="text-xl font-extrabold">{game.tagline}</p>}
       <p className="text-quiet">{game.how}</p>
+      {game.rule && <p className="text-quiet">{game.rule}</p>}
       <h2 className="mt-1 text-lg font-extrabold">How do you want to play?</h2>
 
       <Link href={`/game/${game.slug}/practice`} className={`mode-practice ${card}`}>

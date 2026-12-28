@@ -1,8 +1,10 @@
-import { sizeName } from '@/lib/runs';
-import type { GameType } from '@/types/challenge';
+import { levelName, sizeName } from '@/lib/runs';
+import type { GameType, Level } from '@/types/challenge';
+
+const MATH_RULE = 'You get one try at each. A wrong answer adds 5 seconds.';
 
 /** `live` games need both players there at once, taking turns against a clock. */
-export type Game = { type: GameType; slug: string; name: string; short: string; how: string; live: boolean };
+export type Game = { type: GameType; slug: string; name: string; short: string; how: string; live: boolean; tagline?: string; rule?: string };
 
 export const GAMES: Game[] = [
   { type: 'SCOUT', slug: 'scout', name: '5 Numbers Scout', short: 'Find five targets fast',
@@ -17,6 +19,12 @@ export const GAMES: Game[] = [
     how: 'Tap every number from 1 up to 50. The fastest time wins.', live: false },
   { type: 'MATH', slug: 'math-blitz', name: 'Math Blitz', short: '20 quick sums, no slips',
     how: 'Solve 20 sums as fast as you can. You get one try at each, and every wrong answer adds 5 seconds.', live: false },
+  { type: 'SUMMER_TIME', slug: 'summer-time', name: 'Summer Time', short: 'Addition only, 20 sums',
+    tagline: 'Every sum counts. Every second matters.', rule: MATH_RULE,
+    how: 'Solve 20 sums faster than your opponent. Every wrong answer adds time to your clock.', live: false },
+  { type: 'MINUS_MADNESS', slug: 'minus-madness', name: 'Minus Madness', short: 'Subtraction only, 20 questions',
+    tagline: 'Every minus counts. Every second matters.', rule: MATH_RULE,
+    how: 'Solve 20 subtractions faster than your opponent. Every wrong answer adds time to your clock.', live: false },
   { type: 'SUDOKU', slug: 'sudoku', name: 'Sudoku', short: 'Fill the grid first',
     how: 'Fill the grid so that every row, column and box has 1 to 9. The fastest time wins.', live: false },
   { type: 'SLIDER', slug: 'slider', name: 'Slider Classic', short: 'Slide tiles into order',
@@ -32,6 +40,6 @@ export const GAMES: Game[] = [
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug?.toLowerCase());
 export const gameByType = (type: GameType) => GAMES.find(g => g.type === type)!;
 
-/** The name of a match, such as "Sudoku" or "Slider Shuffle 4x4". */
-export const matchName = ({ gameType, boardSize }: { gameType: GameType; boardSize?: number | null }) =>
-  gameByType(gameType).name + (boardSize ? ` ${sizeName(boardSize)}` : '');
+/** The name of a match, such as "Hard Sudoku" or "Slider Shuffle 4x4". */
+export const matchName = ({ gameType, boardSize, level }: { gameType: GameType; boardSize?: number | null; level?: Level | null }) =>
+  (level ? `${levelName(level)} ` : '') + gameByType(gameType).name + (boardSize ? ` ${sizeName(boardSize)}` : '');

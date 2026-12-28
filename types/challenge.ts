@@ -1,8 +1,9 @@
 import type { ChessEnd } from '@/lib/chess';
 
 export type GameType =
-  | 'SCOUT' | 'DOWN' | 'UP' | 'DOWN50' | 'UP50' | 'MATH' | 'SUDOKU' | 'SLIDER' | 'SLIDER_SHUFFLE'
+  | 'SCOUT' | 'DOWN' | 'UP' | 'DOWN50' | 'UP50' | 'MATH' | 'SUMMER_TIME' | 'MINUS_MADNESS' | 'SUDOKU' | 'SLIDER' | 'SLIDER_SHUFFLE'
   | 'CONNECT4' | 'CHESS';
+export type Level = 'EASY' | 'MEDIUM' | 'HARD';
 export type Mode = 'practice' | 'coins' | 'live';
 
 export type ChallengeStatus =
@@ -26,6 +27,8 @@ export type Invite = {
   incrementSeconds: number;
   /** Sliders only: 3, 4 or 6. */
   boardSize?: number | null;
+  /** Sudoku only. */
+  level?: Level | null;
   creatorName: string;
   secondsLeft: number;
   state: 'OPEN' | 'YOURS' | 'TAKEN' | 'CLOSED' | 'NOT_READY';
@@ -49,11 +52,13 @@ export type MatchView = {
   myStarted: boolean;
   myMs: number | null;
   friendMs: number | null;
-  /** Wrong answers in Math Blitz. The times above already include the penalty. */
+  /** Wrong answers in the math games. The times above already include the penalty. */
   myMistakes?: number | null;
   friendMistakes?: number | null;
   /** Sliders only: 3, 4 or 6, and the pattern to reach. */
   boardSize?: number | null;
+  /** Sudoku only. */
+  level?: Level | null;
   target?: number[] | null;
   myReady: boolean;
   friendReady: boolean;
@@ -96,6 +101,8 @@ export type MatchSummary = {
   code: string;
   gameType: GameType;
   boardSize?: number | null;
+  /** Sudoku only. */
+  level?: Level | null;
   stake: number;
   status: ChallengeStatus;
   isCreator: boolean;

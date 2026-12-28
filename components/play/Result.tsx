@@ -79,5 +79,5 @@ function NextMatch({ match: m, friend, played, createPath }: { match: MatchView;
   if (m.rematch?.open) return <Link href={`/challenge/join/${m.rematch.code}`} className="btn">{friend} wants a rematch for {coins(m.rematch.stake)}</Link>;
   if (m.rematch) return <p className="panel text-center font-bold">{friend} is playing their rematch run. You can accept when they finish.</p>;
   const speed = speedOf(m);
-  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}${m.boardSize ? `&size=${m.boardSize}` : ''}`} className="btn">Rematch</Link>;
+  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}${m.boardSize ? `&size=${m.boardSize}` : ''}${m.level ? `&level=${m.level}` : ''}`} className="btn">Rematch</Link>;
 }

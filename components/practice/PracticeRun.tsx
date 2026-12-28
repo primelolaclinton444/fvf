@@ -4,47 +4,53 @@ import { AfterPractice } from '@/components/practice/AfterPractice';
 import { Countdown, RunBoard } from '@/components/play/RunBoard';
 import { TargetPattern } from '@/components/play/SliderBoard';
 import { useRun } from '@/components/play/useRun';
-import { SizePicker } from '@/components/ui/SizePicker';
+import { LevelPicker, SizePicker } from '@/components/ui/Pickers';
 import { runTime } from '@/lib/format';
 import { gameByType, matchName } from '@/lib/games';
 import { readBest, saveBest } from '@/lib/practice';
 import { isSlider, newPuzzle, sliderTarget } from '@/lib/runs';
-import type { GameType } from '@/types/challenge';
+import type { GameType, Level } from '@/types/challenge';
 
-export function PracticeRun({ type, invite, startSize }: { type: GameType; invite: string | null; startSize: number }) {
+export function PracticeRun({ type, invite, startSize, startLevel }: {
+  type: GameType; invite: string | null; startSize: number; startLevel: Level;
+}) {
   const slider = isSlider(type);
+  const sudoku = type === 'SUDOKU';
   const run = useRun(type);
   const [size, setSize] = useState(startSize);
+  const [level, setLevel] = useState(startLevel);
   const boardSize = slider ? size : null;
-  /** Sliders show the pattern first and wait for Start. Other games count down straight away. */
+  const variant = slider ? size : sudoku ? level : null;
+  /** Sliders and Sudoku have a choice to make first, so they wait for Start. Other games count down straight away. */
   const [target, setTarget] = useState<number[] | null>(null);
-  const [counting, setCounting] = useState(!slider);
+  const [counting, setCounting] = useState(!slider && !sudoku);
   /** The best time before this run. */
   const [best, setBest] = useState<number | null>(null);
 
-  useEffect(() => { setBest(readBest(type, boardSize)); }, [type, boardSize]);
+  useEffect(() => { setBest(readBest(type, variant)); }, [type, variant]);
   useEffect(() => { if (slider) setTarget(sliderTarget(type, size)); }, [slider, type, size]);
 
   const onProgress = (next: number[]) => {
     const ms = run.advance(run.puzzle!, next);
     if (ms === null) return;
     const total = Math.round(ms + run.penaltyFor(next));
-    if (best === null || total < best) saveBest(type, boardSize, total);
+    if (best === null || total < best) saveBest(type, variant, total);
   };
 
   const again = () => {
-    setBest(readBest(type, boardSize) ?? best);
-    if (slider) { setTarget(sliderTarget(type, size)); setCounting(false); }
+    setBest(readBest(type, variant) ?? best);
+    if (slider) setTarget(sliderTarget(type, size));
+    if (variant) setCounting(false);
     run.reset();
   };
 
-  if (!run.puzzle && counting) return <Countdown onZero={() => run.open(newPuzzle(type, size, target))} />;
+  if (!run.puzzle && counting) return <Countdown onZero={() => run.open(newPuzzle(type, size, level, target))} />;
 
   if (!run.puzzle) {
     return (
       <>
         <h1 className="title">{gameByType(type).name}</h1>
-        <SizePicker size={size} onPick={setSize} />
+        {slider ? <SizePicker size={size} onPick={setSize} /> : <LevelPicker level={level} onPick={setLevel} />}
         {target && <TargetPattern tiles={target} />}
         <button className="btn" onClick={() => setCounting(true)}>Start</button>
       </>
@@ -55,7 +61,7 @@ export function PracticeRun({ type, invite, startSize }: { type: GameType; invit
     const total = Math.round(run.doneMs + run.penaltyMs);
     return (
       <>
-        <p className="text-lg font-bold">{matchName({ gameType: type, boardSize })}</p>
+        <p className="text-lg font-bold">{matchName({ gameType: type, boardSize, level: sudoku ? level : null })}</p>
         <h1 className="title text-[56px] tabular-nums">{runTime(total)}</h1>
         {run.penaltyMs > 0 && <p className="text-lg">That includes {run.penaltyMs / 1000} seconds for wrong answers.</p>}
         <p className="text-lg">
@@ -63,7 +69,7 @@ export function PracticeRun({ type, invite, startSize }: { type: GameType; invit
             : total < best ? `New best! You beat your old time of ${runTime(best)}.`
             : `Your best is still ${runTime(best)}.`}
         </p>
-        <AfterPractice type={type} size={boardSize} invite={invite} onAgain={again} />
+        <AfterPractice type={type} options={slider ? `?size=${size}` : sudoku ? `?level=${level}` : ''} invite={invite} onAgain={again} />
       </>
     );
   }

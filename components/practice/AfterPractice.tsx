@@ -3,7 +3,7 @@ import { gameByType } from '@/lib/games';
 import type { GameType } from '@/types/challenge';
 
 /** Where to go after a practice game: again, then a coin challenge. Never real money. */
-/** `options` carries a slider size or Sudoku level to the challenge page. */
+/** `options` carries a slider size or a level to the challenge page. */
 export function AfterPractice({ type, options, invite, onAgain, children }: {
   type: GameType; options?: string; invite: string | null; onAgain: () => void; children?: React.ReactNode;
 }) {

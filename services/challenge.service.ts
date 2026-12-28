@@ -1,6 +1,6 @@
 /**
  * Every action is a database function that checks the rules and moves the coins
- * in one step. See 0009, 0011, 0013, 0014 and 0015 in supabase/migrations.
+ * in one step. See 0009, 0011, 0013, 0014, 0015 and 0016 in supabase/migrations.
  */
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/errors';

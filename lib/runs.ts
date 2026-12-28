@@ -1,15 +1,17 @@
 /**
  * The rules of the games played alone against the clock. The database holds the
  * same rules for coin matches (run_board and check_run in
- * 0013_math_games_and_sudoku_levels.sql). Change both together.
+ * 0016_tower_of_hanoi_and_link_up.sql). Change both together.
  */
+import { LINK_BANK } from '@/lib/link-bank';
 import { SUDOKU_BANK } from '@/lib/sudoku-bank';
 import type { GameType, Level } from '@/types/challenge';
 
 /**
  * `grid` is what the player works on and `targets` is what they aim for.
  * Math games: three numbers for each sum. Sudoku: 81 cells, 0 for empty.
- * Sliders: the tiles row by row, 0 for the gap.
+ * Sliders: the tiles row by row, 0 for the gap. Tower of Hanoi: the peg each disc is on,
+ * smallest first. Link Up: the squares row by row, 0 for empty.
  */
 export type Puzzle = { grid: number[]; targets: number[] | null };
 
@@ -18,9 +20,18 @@ export const isSlider = (type: GameType) => type === 'SLIDER' || type === 'SLIDE
 /** A slider size from a link or the size picker. 3x3 unless it says otherwise. */
 export const sizeFromParam = (text: string | null | undefined) => SIZES.find(s => String(s) === text) ?? SIZES[0];
 export const LEVELS: Level[] = ['EASY', 'MEDIUM', 'HARD'];
-/** A Sudoku level from a link. Medium unless it says otherwise. */
+/** A level from a link. Medium unless it says otherwise. */
 export const levelFromParam = (text: string | null | undefined) => LEVELS.find(l => l === text) ?? 'MEDIUM';
 export const levelName = (level: Level) => ({ EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' })[level];
+/** Games where the challenger picks Easy, Medium or Hard. */
+export const hasLevels = (type: GameType) => type === 'SUDOKU' || type === 'LINK' || isHanoi(type);
+/** What a level means, for games where the name alone does not say. */
+export function levelRule(type: GameType, level: Level): string {
+  if (type === 'HANOI') return `${DISCS[level]} discs. It takes at least ${2 ** DISCS[level] - 1} moves.`;
+  if (type === 'HANOI_SHUFFLE') return `${DISCS[level]} discs, starting spread over all three pegs.`;
+  if (type === 'LINK') return { EASY: '5x5 board, 4 or 5 pairs.', MEDIUM: '7x7 board, 6 or 7 pairs.', HARD: '9x9 board, 8 or 9 pairs.' }[level];
+  return '';
+}
 export const sizeName = (size: number) => `${size}x${size}`;
 
 /** The last number in a counting game, or 0 for other games. */
@@ -100,12 +111,97 @@ function sliderStart(target: number[], size: number): number[] {
   }
 }
 
+// ─── Tower of Hanoi ──────────────────────────────────────────────────────────
+export const isHanoi = (type: GameType) => type === 'HANOI' || type === 'HANOI_SHUFFLE';
+export const PEGS = [0, 1, 2];
+/** The peg to build the stack on. */
+export const GOAL_PEG = 2;
+const DISCS: Record<Level, number> = { EASY: 4, MEDIUM: 5, HARD: 6 };
+
+/** Where the discs are after some moves. A move is from-peg times 3 plus to-peg. */
+export function moveDiscs(grid: number[], moves: number[]): number[] {
+  const pegs = [...grid];
+  for (const m of moves) pegs[pegs.indexOf(Math.floor(m / 3))] = m % 3;
+  return pegs;
+}
+
+/** The move from one peg to another, or null if a smaller disc is in the way. */
+export function discMove(pegs: number[], from: number, to: number): number | null {
+  const disc = pegs.indexOf(from), under = pegs.indexOf(to);
+  return from !== to && disc >= 0 && (under < 0 || disc < under) ? from * 3 + to : null;
+}
+
+/** Shuffled discs use all three pegs, and the biggest one always has to move. */
+function hanoiStart(type: GameType, level: Level): number[] {
+  const discs = range(1, DISCS[level]);
+  if (type === 'HANOI') return discs.map(() => 0);
+  for (;;) {
+    const pegs = discs.map(() => Math.floor(Math.random() * 3));
+    if (pegs[pegs.length - 1] !== GOAL_PEG && new Set(pegs).size === 3) return pegs;
+  }
+}
+
+// ─── Link Up ─────────────────────────────────────────────────────────────────
+// Progress is one line for each pair, in number order: the squares it covers, then -1.
+export const linesFrom = (grid: number[], progress: number[]): number[][] => {
+  const lines: number[][] = Array.from({ length: Math.max(...grid) }, () => []);
+  let i = 0;
+  for (const square of progress) { if (square === -1) i++; else lines[i]?.push(square); }
+  return lines;
+};
+export const linesToProgress = (lines: number[][]) => lines.flatMap(line => [...line, -1]);
+
+/** Whether a line runs from one of its numbers to the other. */
+export const isJoined = (grid: number[], line: number[]) => line.length > 1 && grid[line[line.length - 1]] > 0;
+
+/** Starts or shortens a line where a finger lands. Null if there is nothing there to draw from. */
+export function pickUpLine(grid: number[], lines: number[][], square: number): { pair: number; lines: number[][] } | null {
+  const pair = grid[square] ? grid[square] - 1 : lines.findIndex(line => line.includes(square));
+  if (pair < 0) return null;
+  const line = grid[square] ? [square] : lines[pair].slice(0, lines[pair].indexOf(square) + 1);
+  return { pair, lines: lines.map((old, i) => (i === pair ? line : old)) };
+}
+
+/** Draws a line towards a square, one step at a time. It backs up over itself, and stops at anything else in the way. */
+export function drawLine(grid: number[], lines: number[][], pair: number, to: number): number[][] {
+  const size = Math.sqrt(grid.length);
+  const taken = new Set(lines.flatMap((line, i) => (i === pair ? [] : line)));
+  let line = lines[pair];
+  while (line.length && !isJoined(grid, line)) {
+    const head = line[line.length - 1];
+    const down = Math.floor(to / size) - Math.floor(head / size), across = to % size - head % size;
+    const steps = [[down, size], [across, 1]].filter(([gap]) => gap)
+      .sort(([a], [b]) => Math.abs(b) - Math.abs(a)).map(([gap, by]) => head + Math.sign(gap) * by);
+    const next = steps.find(s => line.includes(s) || (!taken.has(s) && (!grid[s] || grid[s] === pair + 1)));
+    if (next === undefined) break;
+    line = line.includes(next) ? line.slice(0, line.indexOf(next) + 1) : [...line, next];
+  }
+  return lines.map((old, i) => (i === pair ? line : old));
+}
+
+function linkBoard(level: Level): number[] {
+  const puzzle = shuffled(LINK_BANK[level])[0];
+  const size = Math.sqrt(puzzle.length);
+  const numbers = [0, ...shuffled(range(1, Math.max(...[...puzzle].map(Number))))];
+  const [turn, flipRows, flipCols] = range(1, 3).map(() => Math.random() < 0.5);
+  return range(0, puzzle.length - 1).map(i => {
+    const row = Math.floor(i / size), col = i % size;
+    const r = flipRows ? size - 1 - row : row, c = flipCols ? size - 1 - col : col;
+    return numbers[Number(puzzle[turn ? c * size + r : r * size + c])];
+  });
+}
+
 // ─── Every game ──────────────────────────────────────────────────────────────
 export function isFinished(type: GameType, { grid, targets }: Puzzle, progress: number[]): boolean {
   if (type === 'SCOUT') return progress.length === 5;
   if (isMath(type)) return progress.length === SUMS;
   if (type === 'SUDOKU') return progress.slice(0, 81).every(Boolean) && !clashes(progress.slice(0, 81)).size;
   if (isSlider(type)) return slide(grid, progress).join() === targets!.join();
+  if (isHanoi(type)) return moveDiscs(grid, progress).every(peg => peg === GOAL_PEG);
+  if (type === 'LINK') {
+    const lines = linesFrom(grid, progress);
+    return lines.every(line => isJoined(grid, line)) && lines.flat().length === grid.length;
+  }
   return progress.length === lastNumber(type);
 }
 
@@ -152,6 +248,8 @@ function sudoku(level: Level): number[] {
 export function newPuzzle(type: GameType, size: number, level: Level, target: number[] | null): Puzzle {
   if (isMath(type)) return { grid: mathSums(type), targets: null };
   if (type === 'SUDOKU') return { grid: sudoku(level), targets: null };
+  if (isHanoi(type)) return { grid: hanoiStart(type, level), targets: null };
+  if (type === 'LINK') return { grid: linkBoard(level), targets: null };
   if (target) return { grid: sliderStart(target, size), targets: target };
   return {
     grid: shuffled(range(1, lastNumber(type) || 25)),

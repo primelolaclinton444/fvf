@@ -5,8 +5,11 @@ import type { GameType, Level } from '@/types/challenge';
 
 const MATH_RULE = 'You get one try at each. A wrong answer adds 5 seconds.';
 
-/** `live` games need both players there at once, playing against a clock. */
-export type Game = { type: GameType; slug: string; name: string; short: string; how: string; live: boolean; tagline?: string; rule?: string };
+/**
+ * `variantOf` is for a second way to play a game, picked inside that game, so it has no tile of its own.
+ * `live` games need both players there at once, playing against a clock.
+ */
+export type Game = { type: GameType; slug: string; name: string; short: string; how: string; live: boolean; tagline?: string; rule?: string; variantOf?: GameType };
 
 export const GAMES: Game[] = [
   { type: 'SCOUT', slug: 'scout', name: '5 Numbers Scout', short: 'Find five targets fast',
@@ -33,6 +36,12 @@ export const GAMES: Game[] = [
     how: 'Slide the tiles until the numbers are in order. The fastest time wins.', live: false },
   { type: 'SLIDER_SHUFFLE', slug: 'slider-shuffle', name: 'Slider Shuffle', short: 'Match a mixed-up pattern',
     how: 'Slide the tiles until they match a shuffled target pattern. The fastest time wins.', live: false },
+  { type: 'HANOI', slug: 'tower-of-hanoi', name: 'Tower of Hanoi', short: 'Move the whole stack over',
+    how: 'Move every disc to the right-hand peg, one at a time. A bigger disc can never go on a smaller one. The fastest time wins.', live: false },
+  { type: 'HANOI_SHUFFLE', variantOf: 'HANOI', slug: 'tower-of-hanoi-shuffle', name: 'Tower of Hanoi Shuffle', short: 'Gather the scattered discs',
+    how: 'The discs start spread over the three pegs. Move them all to the right-hand peg, one at a time. A bigger disc can never go on a smaller one. The fastest time wins.', live: false },
+  { type: 'LINK', slug: 'link-up', name: 'Link Up', short: 'Join pairs, fill the board',
+    how: 'Draw a line between each pair of matching numbers. Lines cannot cross, and together they must fill every square. The fastest time wins.', live: false },
   { type: 'CONNECT4', slug: 'connect4', name: 'Connect 4', short: 'Four in a row, live',
     how: 'Take turns dropping discs. The first to line up four wins.', live: true },
   { type: 'CHESS', slug: 'chess', name: 'Chess', short: 'Checkmate, against the clock',

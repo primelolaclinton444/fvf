@@ -1,6 +1,6 @@
 import { LEVELS, levelName, SIZES, sizeName } from '@/lib/runs';
 import { WINS, winsName } from '@/lib/rps';
-import type { Level } from '@/types/challenge';
+import type { GameType, Level } from '@/types/challenge';
 
 function Picker<T extends string | number>({ label, options, name, picked, onPick }: {
   label: string; options: T[]; name: (option: T) => string; picked: T; onPick: (option: T) => void;
@@ -20,6 +20,10 @@ export const SizePicker = ({ size, onPick }: { size: number; onPick: (size: numb
 
 export const LevelPicker = ({ level, onPick }: { level: Level; onPick: (level: Level) => void }) =>
   <Picker label="Level" options={LEVELS} name={levelName} picked={level} onPick={onPick} />;
+
+/** Tower of Hanoi comes in two versions, each a game type of its own. */
+export const HanoiPicker = ({ type, onPick }: { type: GameType; onPick: (type: GameType) => void }) =>
+  <Picker label="Starting discs" options={['HANOI', 'HANOI_SHUFFLE']} name={o => (o === 'HANOI' ? 'Classic' : 'Shuffle')} picked={type} onPick={onPick} />;
 
 export const WinsPicker = ({ wins, onPick }: { wins: number; onPick: (wins: number) => void }) =>
   <Picker label="Match length" options={WINS} name={winsName} picked={wins} onPick={onPick} />;

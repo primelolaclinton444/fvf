@@ -4,6 +4,7 @@ import type { Round } from '@/lib/rps';
 
 export type GameType =
   | 'SCOUT' | 'DOWN' | 'UP' | 'DOWN50' | 'UP50' | 'MATH' | 'SUMMER_TIME' | 'MINUS_MADNESS' | 'SUDOKU' | 'SLIDER' | 'SLIDER_SHUFFLE'
+  | 'HANOI' | 'HANOI_SHUFFLE' | 'LINK'
   | 'CONNECT4' | 'CHESS' | 'RPS' | 'LOOK';
 export type RpsPick = 'ROCK' | 'PAPER' | 'SCISSORS';
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
@@ -31,7 +32,7 @@ export type Invite = {
   incrementSeconds: number;
   /** Sliders only: 3, 4 or 6. */
   boardSize?: number | null;
-  /** Sudoku only. */
+  /** Sudoku, Tower of Hanoi and Link Up only. */
   level?: Level | null;
   /** Rock Paper Scissors and Made You Look only: rounds to win. */
   winsNeeded?: number | null;
@@ -63,7 +64,7 @@ export type MatchView = {
   friendMistakes?: number | null;
   /** Sliders only: 3, 4 or 6, and the pattern to reach. */
   boardSize?: number | null;
-  /** Sudoku only. */
+  /** Sudoku, Tower of Hanoi and Link Up only. */
   level?: Level | null;
   target?: number[] | null;
   /** Rock Paper Scissors and Made You Look only: rounds to win. */
@@ -135,7 +136,7 @@ export type MatchSummary = {
   code: string;
   gameType: GameType;
   boardSize?: number | null;
-  /** Sudoku only. */
+  /** Sudoku, Tower of Hanoi and Link Up only. */
   level?: Level | null;
   /** Rock Paper Scissors and Made You Look only: rounds to win. */
   winsNeeded?: number | null;

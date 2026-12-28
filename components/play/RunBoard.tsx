@@ -1,13 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { BoardProps } from '@/components/play/board';
+import { HanoiBoard } from '@/components/play/HanoiBoard';
+import { LinkBoard } from '@/components/play/LinkBoard';
 import { MathBoard } from '@/components/play/MathBoard';
 import { NumberBoard } from '@/components/play/NumberBoard';
 import { SliderBoard } from '@/components/play/SliderBoard';
 import { SudokuBoard } from '@/components/play/SudokuBoard';
 import type { Run } from '@/components/play/useRun';
 import { runTime } from '@/lib/format';
-import { isMath, isSlider } from '@/lib/runs';
+import { isHanoi, isMath, isSlider } from '@/lib/runs';
 import type { GameType } from '@/types/challenge';
 
 /** 3, 2, 1, then calls `onZero` once. */
@@ -54,5 +56,7 @@ export function RunBoard({ type, run, onProgress }: { type: GameType; run: Run; 
   return isMath(type) ? <MathBoard {...props} />
     : type === 'SUDOKU' ? <SudokuBoard {...props} />
     : isSlider(type) ? <SliderBoard {...props} />
+    : isHanoi(type) ? <HanoiBoard {...props} />
+    : type === 'LINK' ? <LinkBoard {...props} />
     : <NumberBoard {...props} />;
 }

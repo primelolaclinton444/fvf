@@ -4,26 +4,27 @@ import { AfterPractice } from '@/components/practice/AfterPractice';
 import { Countdown, RunBoard } from '@/components/play/RunBoard';
 import { TargetPattern } from '@/components/play/SliderBoard';
 import { useRun } from '@/components/play/useRun';
-import { LevelPicker, SizePicker } from '@/components/ui/Pickers';
+import { HanoiPicker, LevelPicker, SizePicker } from '@/components/ui/Pickers';
 import { runTime } from '@/lib/format';
 import { gameByType, matchName } from '@/lib/games';
 import { readBest, saveBest } from '@/lib/practice';
-import { isSlider, newPuzzle, sliderTarget } from '@/lib/runs';
+import { hasLevels, isHanoi, isSlider, levelRule, newPuzzle, sliderTarget } from '@/lib/runs';
 import type { GameType, Level } from '@/types/challenge';
 
-export function PracticeRun({ type, invite, startSize, startLevel }: {
+export function PracticeRun({ type: startType, invite, startSize, startLevel }: {
   type: GameType; invite: string | null; startSize: number; startLevel: Level;
 }) {
+  const [type, setType] = useState(startType);
   const slider = isSlider(type);
-  const sudoku = type === 'SUDOKU';
+  const levels = hasLevels(type);
   const run = useRun(type);
   const [size, setSize] = useState(startSize);
   const [level, setLevel] = useState(startLevel);
   const boardSize = slider ? size : null;
-  const variant = slider ? size : sudoku ? level : null;
-  /** Sliders and Sudoku have a choice to make first, so they wait for Start. Other games count down straight away. */
+  const variant = slider ? size : levels ? level : null;
+  /** Sliders and games with levels have a choice to make first, so they wait for Start. Other games count down straight away. */
   const [target, setTarget] = useState<number[] | null>(null);
-  const [counting, setCounting] = useState(!slider && !sudoku);
+  const [counting, setCounting] = useState(!slider && !levels);
   /** The best time before this run. */
   const [best, setBest] = useState<number | null>(null);
 
@@ -50,7 +51,9 @@ export function PracticeRun({ type, invite, startSize, startLevel }: {
     return (
       <>
         <h1 className="title">{gameByType(type).name}</h1>
+        {isHanoi(type) && <HanoiPicker type={type} onPick={setType} />}
         {slider ? <SizePicker size={size} onPick={setSize} /> : <LevelPicker level={level} onPick={setLevel} />}
+        {levels && levelRule(type, level) && <p className="text-[15px]">{levelRule(type, level)}</p>}
         {target && <TargetPattern tiles={target} />}
         <button className="btn" onClick={() => setCounting(true)}>Start</button>
       </>
@@ -61,7 +64,7 @@ export function PracticeRun({ type, invite, startSize, startLevel }: {
     const total = Math.round(run.doneMs + run.penaltyMs);
     return (
       <>
-        <p className="text-lg font-bold">{matchName({ gameType: type, boardSize, level: sudoku ? level : null })}</p>
+        <p className="text-lg font-bold">{matchName({ gameType: type, boardSize, level: levels ? level : null })}</p>
         <h1 className="title text-[56px] tabular-nums">{runTime(total)}</h1>
         {run.penaltyMs > 0 && <p className="text-lg">That includes {run.penaltyMs / 1000} seconds for wrong answers.</p>}
         <p className="text-lg">
@@ -69,7 +72,7 @@ export function PracticeRun({ type, invite, startSize, startLevel }: {
             : total < best ? `New best! You beat your old time of ${runTime(best)}.`
             : `Your best is still ${runTime(best)}.`}
         </p>
-        <AfterPractice type={type} options={slider ? `?size=${size}` : sudoku ? `?level=${level}` : ''} invite={invite} onAgain={again} />
+        <AfterPractice type={type} options={slider ? `?size=${size}` : levels ? `?level=${level}` : ''} invite={invite} onAgain={again} />
       </>
     );
   }

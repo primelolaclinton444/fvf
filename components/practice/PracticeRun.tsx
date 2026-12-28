@@ -1,71 +1,76 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AfterPractice } from '@/components/practice/AfterPractice';
-import { Countdown, isWanted, NumberBoard, tapsToFinish } from '@/components/play/NumberBoard';
+import { Countdown, RunBoard } from '@/components/play/RunBoard';
+import { TargetPattern } from '@/components/play/SliderBoard';
+import { useRun } from '@/components/play/useRun';
+import { SizePicker } from '@/components/ui/SizePicker';
 import { runTime } from '@/lib/format';
-import { gameByType } from '@/lib/games';
-import { readBest, saveBest, shuffledBoard } from '@/lib/practice';
+import { gameByType, matchName } from '@/lib/games';
+import { readBest, saveBest } from '@/lib/practice';
+import { isSlider, newPuzzle, sliderTarget } from '@/lib/runs';
 import type { GameType } from '@/types/challenge';
 
-type Board = { grid: number[]; targets: number[] | null };
-
-export function PracticeRun({ type, invite }: { type: GameType; invite: string | null }) {
-  const [board, setBoard] = useState<Board | null>(null);
-  const [taps, setTaps] = useState<number[]>([]);
-  const [ms, setMs] = useState(0);
-  const [doneMs, setDoneMs] = useState<number | null>(null);
+export function PracticeRun({ type, invite, startSize }: { type: GameType; invite: string | null; startSize: number }) {
+  const slider = isSlider(type);
+  const run = useRun(type);
+  const [size, setSize] = useState(startSize);
+  const boardSize = slider ? size : null;
+  /** Sliders show the pattern first and wait for Start. Other games count down straight away. */
+  const [target, setTarget] = useState<number[] | null>(null);
+  const [counting, setCounting] = useState(!slider);
   /** The best time before this run. */
   const [best, setBest] = useState<number | null>(null);
-  const startedAt = useRef(0);
 
-  useEffect(() => { setBest(readBest(type)); }, [type]);
+  useEffect(() => { setBest(readBest(type, boardSize)); }, [type, boardSize]);
+  useEffect(() => { if (slider) setTarget(sliderTarget(type, size)); }, [slider, type, size]);
 
-  useEffect(() => {
-    if (!board || doneMs !== null) return;
-    const t = setInterval(() => setMs(performance.now() - startedAt.current), 50);
-    return () => clearInterval(t);
-  }, [board, doneMs]);
-
-  const begin = () => {
-    startedAt.current = performance.now();
-    setBoard({ grid: shuffledBoard(), targets: type === 'SCOUT' ? shuffledBoard().slice(0, 5) : null });
-  };
-
-  const tap = (n: number) => {
-    if (!board || doneMs !== null || !isWanted(type, board.targets, taps, n)) return;
-    const all = [...taps, n];
-    setTaps(all);
-    if (all.length < tapsToFinish(type)) return;
-    const time = Math.round(performance.now() - startedAt.current);
-    setDoneMs(time);
-    if (best === null || time < best) saveBest(type, time);
+  const onProgress = (next: number[]) => {
+    const ms = run.advance(run.puzzle!, next);
+    if (ms === null) return;
+    const total = Math.round(ms + run.penaltyFor(next));
+    if (best === null || total < best) saveBest(type, boardSize, total);
   };
 
   const again = () => {
-    setBest(readBest(type) ?? best);
-    setBoard(null); setTaps([]); setMs(0); setDoneMs(null);
+    setBest(readBest(type, boardSize) ?? best);
+    if (slider) { setTarget(sliderTarget(type, size)); setCounting(false); }
+    run.reset();
   };
 
-  if (!board) return <Countdown onZero={begin} />;
+  if (!run.puzzle && counting) return <Countdown onZero={() => run.open(newPuzzle(type, size, target))} />;
 
-  if (doneMs !== null) {
+  if (!run.puzzle) {
     return (
       <>
-        <p className="text-lg font-bold">{gameByType(type).name}</p>
-        <h1 className="title text-[56px] tabular-nums">{runTime(doneMs)}</h1>
+        <h1 className="title">{gameByType(type).name}</h1>
+        <SizePicker size={size} onPick={setSize} />
+        {target && <TargetPattern tiles={target} />}
+        <button className="btn" onClick={() => setCounting(true)}>Start</button>
+      </>
+    );
+  }
+
+  if (run.doneMs !== null) {
+    const total = Math.round(run.doneMs + run.penaltyMs);
+    return (
+      <>
+        <p className="text-lg font-bold">{matchName({ gameType: type, boardSize })}</p>
+        <h1 className="title text-[56px] tabular-nums">{runTime(total)}</h1>
+        {run.penaltyMs > 0 && <p className="text-lg">That includes {run.penaltyMs / 1000} seconds for wrong answers.</p>}
         <p className="text-lg">
           {best === null ? 'That is your first time to beat.'
-            : doneMs < best ? `New best! You beat your old time of ${runTime(best)}.`
+            : total < best ? `New best! You beat your old time of ${runTime(best)}.`
             : `Your best is still ${runTime(best)}.`}
         </p>
-        <AfterPractice type={type} invite={invite} onAgain={again} />
+        <AfterPractice type={type} size={boardSize} invite={invite} onAgain={again} />
       </>
     );
   }
 
   return (
     <>
-      <NumberBoard type={type} grid={board.grid} targets={board.targets} taps={taps} ms={ms} onTap={tap} />
+      <RunBoard type={type} run={run} onProgress={onProgress} />
       <p className="text-[15px] font-semibold">{best === null ? 'Your first run sets your best time.' : `Your best: ${runTime(best)}`}</p>
     </>
   );

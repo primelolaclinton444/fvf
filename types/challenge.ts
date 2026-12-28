@@ -1,6 +1,8 @@
 import type { ChessEnd } from '@/lib/chess';
 
-export type GameType = 'SCOUT' | 'DOWN' | 'UP' | 'CONNECT4' | 'CHESS';
+export type GameType =
+  | 'SCOUT' | 'DOWN' | 'UP' | 'DOWN50' | 'UP50' | 'MATH' | 'SUDOKU' | 'SLIDER' | 'SLIDER_SHUFFLE'
+  | 'CONNECT4' | 'CHESS';
 export type Mode = 'practice' | 'coins' | 'live';
 
 export type ChallengeStatus =
@@ -22,6 +24,8 @@ export type Invite = {
   moveSeconds: number | null;
   clockSeconds: number | null;
   incrementSeconds: number;
+  /** Sliders only: 3, 4 or 6. */
+  boardSize?: number | null;
   creatorName: string;
   secondsLeft: number;
   state: 'OPEN' | 'YOURS' | 'TAKEN' | 'CLOSED' | 'NOT_READY';
@@ -45,6 +49,12 @@ export type MatchView = {
   myStarted: boolean;
   myMs: number | null;
   friendMs: number | null;
+  /** Wrong answers in Math Blitz. The times above already include the penalty. */
+  myMistakes?: number | null;
+  friendMistakes?: number | null;
+  /** Sliders only: 3, 4 or 6, and the pattern to reach. */
+  boardSize?: number | null;
+  target?: number[] | null;
   myReady: boolean;
   friendReady: boolean;
   myTurn: boolean | null;
@@ -85,6 +95,7 @@ export type ChessView = {
 export type MatchSummary = {
   code: string;
   gameType: GameType;
+  boardSize?: number | null;
   stake: number;
   status: ChallengeStatus;
   isCreator: boolean;

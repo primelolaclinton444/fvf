@@ -5,10 +5,11 @@ import { PracticeConnect4 } from '@/components/practice/PracticeConnect4';
 import { PracticeRun } from '@/components/practice/PracticeRun';
 import { gameBySlug } from '@/lib/games';
 import { inviteCode } from '@/lib/paths';
+import { sizeFromParam } from '@/lib/runs';
 
 /** Solo play. Nothing here touches coins or needs an account. */
 export default function PracticePage({ params, searchParams }: {
-  params: { game: string }; searchParams: { invite?: string | string[] };
+  params: { game: string }; searchParams: { invite?: string | string[]; size?: string | string[] };
 }) {
   const game = gameBySlug(params.game);
   if (!game) notFound();
@@ -19,7 +20,7 @@ export default function PracticePage({ params, searchParams }: {
     <Screen mode="practice" back={invite ? `/challenge/join/${invite}` : `/game/${game.slug}`} backLabel={invite ? 'Your invite' : game.name}>
       {game.type === 'CONNECT4' ? <PracticeConnect4 invite={invite} />
         : game.type === 'CHESS' ? <PracticeChess invite={invite} />
-        : <PracticeRun type={game.type} invite={invite} />}
+        : <PracticeRun type={game.type} invite={invite} startSize={sizeFromParam(String(searchParams.size))} />}
     </Screen>
   );
 }

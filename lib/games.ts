@@ -1,3 +1,4 @@
+import { sizeName } from '@/lib/runs';
 import type { GameType } from '@/types/challenge';
 
 /** `live` games need both players there at once, taking turns against a clock. */
@@ -10,6 +11,18 @@ export const GAMES: Game[] = [
     how: 'Tap every number from 25 down to 1. The fastest time wins.', live: false },
   { type: 'UP', slug: 'up', name: '25 Up', short: 'Tap 1 to 25 in order',
     how: 'Tap every number from 1 up to 25. The fastest time wins.', live: false },
+  { type: 'DOWN50', slug: '50-down', name: '50 Down', short: 'Tap 50 to 1 in order',
+    how: 'Tap every number from 50 down to 1. The fastest time wins.', live: false },
+  { type: 'UP50', slug: '50-up', name: '50 Up', short: 'Tap 1 to 50 in order',
+    how: 'Tap every number from 1 up to 50. The fastest time wins.', live: false },
+  { type: 'MATH', slug: 'math-blitz', name: 'Math Blitz', short: '20 quick sums, no slips',
+    how: 'Solve 20 sums as fast as you can. You get one try at each, and every wrong answer adds 5 seconds.', live: false },
+  { type: 'SUDOKU', slug: 'sudoku', name: 'Sudoku', short: 'Fill the grid first',
+    how: 'Fill the grid so that every row, column and box has 1 to 9. The fastest time wins.', live: false },
+  { type: 'SLIDER', slug: 'slider', name: 'Slider Classic', short: 'Slide tiles into order',
+    how: 'Slide the tiles until the numbers are in order. The fastest time wins.', live: false },
+  { type: 'SLIDER_SHUFFLE', slug: 'slider-shuffle', name: 'Slider Shuffle', short: 'Match a mixed-up pattern',
+    how: 'Slide the tiles until they match a shuffled target pattern. The fastest time wins.', live: false },
   { type: 'CONNECT4', slug: 'connect4', name: 'Connect 4', short: 'Four in a row, live',
     how: 'Take turns dropping discs. The first to line up four wins.', live: true },
   { type: 'CHESS', slug: 'chess', name: 'Chess', short: 'Checkmate, against the clock',
@@ -18,3 +31,7 @@ export const GAMES: Game[] = [
 
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug?.toLowerCase());
 export const gameByType = (type: GameType) => GAMES.find(g => g.type === type)!;
+
+/** The name of a match, such as "Sudoku" or "Slider Shuffle 4x4". */
+export const matchName = ({ gameType, boardSize }: { gameType: GameType; boardSize?: number | null }) =>
+  gameByType(gameType).name + (boardSize ? ` ${sizeName(boardSize)}` : '');

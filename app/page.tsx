@@ -9,7 +9,7 @@ import { listMyMatches, settleIfLate } from '@/services/challenge.service';
 import { onMyMatchesChange } from '@/lib/realtime';
 import { coins } from '@/lib/format';
 import { Piece } from '@/components/play/ChessBoard';
-import { GAMES, gameByType } from '@/lib/games';
+import { GAMES, gameByType, matchName } from '@/lib/games';
 import { inviteCode } from '@/lib/paths';
 import type { GameType, MatchSummary } from '@/types/challenge';
 
@@ -86,24 +86,29 @@ export default function HomePage() {
           className={`flex items-center justify-between gap-3 rounded-2xl p-4 ${step.yours ? 'bg-navy text-white' : 'bg-white text-navy'}`}>
           <span>
             <span className="block text-lg font-extrabold">{step.text}</span>
-            <span className={step.yours ? 'text-[#C9D3E8]' : 'text-quiet'}>{gameByType(m.gameType).name}, {coins(m.stake)}</span>
+            <span className={step.yours ? 'text-[#C9D3E8]' : 'text-quiet'}>{matchName(m)}, {coins(m.stake)}</span>
           </span>
           <span className={`rounded-lg px-4 py-2.5 font-extrabold ${step.yours ? 'bg-white text-navy' : 'bg-[#E9EEF5]'}`}>Open</span>
         </Link>
       ))}
 
       <h1 className="title mt-1">Pick a game</h1>
-      <div className="grid grid-cols-2 gap-3">
-        {GAMES.map(g => (
-          <Link key={g.slug} href={`/game/${g.slug}`} className="flex flex-col gap-2.5 rounded-2xl bg-white p-3.5">
-            <GameArt type={g.type} />
-            <span>
-              <span className="block text-[17px] font-extrabold">{g.name}</span>
-              <span className="block text-sm leading-tight text-quiet">{g.short}</span>
-            </span>
-          </Link>
-        ))}
-      </div>
+      {[false, true].map(live => (
+        <section key={String(live)} className="flex flex-col gap-2.5">
+          <h2 className="text-lg font-extrabold">{live ? 'Live, both there at once' : 'Play any time, best result wins'}</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {GAMES.filter(g => g.live === live).map(g => (
+              <Link key={g.slug} href={`/game/${g.slug}`} className="flex flex-col gap-2.5 rounded-2xl bg-white p-3.5">
+                <GameArt type={g.type} />
+                <span>
+                  <span className="block text-[17px] font-extrabold">{g.name}</span>
+                  <span className="block text-sm leading-tight text-quiet">{g.short}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
 
       <form onSubmit={openInvite} className="flex flex-col gap-2">
         <label htmlFor="code" className="font-bold">Have an invite?</label>
@@ -117,10 +122,16 @@ export default function HomePage() {
   );
 }
 
-const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS'>, [cells: number[], lit: number[]]> = {
+const ART: Record<Exclude<GameType, 'CONNECT4' | 'CHESS'>, [cells: (number | string)[], lit: (number | string)[]]> = {
   SCOUT: [[7, 18, 3, 22, 11, 5, 14, 9, 20], [18, 5, 20]],
   DOWN: [[24, 6, 25, 13, 23, 2, 17, 8, 22], [25, 24, 23]],
   UP: [[3, 19, 1, 12, 2, 8, 16, 21, 4], [1, 2, 3]],
+  DOWN50: [[31, 50, 7, 49, 22, 12, 38, 48, 5], [50, 49, 48]],
+  UP50: [[1, 27, 44, 36, 2, 15, 50, 9, 3], [1, 2, 3]],
+  MATH: [[7, '×', 8, 63, '÷', 9, 24, '+', 18], ['×', '÷', '+']],
+  SUDOKU: [['', 5, '', 9, '', 1, '', 7, 3], [5, 7]],
+  SLIDER: [[1, 2, 3, 4, 5, 6, 7, 8, ''], [1, 2, 3, 4, 5, 6, 7, 8]],
+  SLIDER_SHUFFLE: [[6, 2, 8, 1, 7, 3, 5, 4, ''], [6, 2, 8]],
 };
 
 function GameArt({ type }: { type: GameType }) {
@@ -132,8 +143,8 @@ function GameArt({ type }: { type: GameType }) {
         : type === 'CHESS'
         ? ['', 'k', '', 'N', '', 'q', '', 'P', ''].map((piece, i) =>
             <span key={i} className={`flex h-[30px] items-center justify-center ${i % 2 ? 'bg-[#8FA9CC]' : 'bg-[#E3EAF4]'}`}>{piece && <Piece piece={piece} className="h-7 w-7" />}</span>)
-        : ART[type][0].map(n =>
-            <span key={n} className={`flex h-[30px] items-center justify-center rounded-md text-sm font-extrabold ${ART[type][1].includes(n) ? 'bg-[#FFD34E]' : 'bg-[#E3EAF4]'}`}>{n}</span>)}
+        : ART[type][0].map((n, i) =>
+            <span key={i} className={`flex h-[30px] items-center justify-center rounded-md text-sm font-extrabold ${ART[type][1].includes(n) ? 'bg-[#FFD34E]' : 'bg-[#E3EAF4]'}`}>{n}</span>)}
     </span>
   );
 }

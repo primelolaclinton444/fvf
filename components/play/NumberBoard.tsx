@@ -1,53 +1,22 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import type { GameType } from '@/types/challenge';
+import type { BoardProps } from '@/components/play/board';
+import { isWanted, nextNumber } from '@/lib/runs';
 
-/** Whether `n` is the right number to tap now. */
-export const isWanted = (type: GameType, targets: number[] | null, taps: number[], n: number) =>
-  type === 'SCOUT' ? !!targets?.includes(n) && !taps.includes(n)
-  : n === (type === 'UP' ? taps.length + 1 : 25 - taps.length);
-
-export const tapsToFinish = (type: GameType) => (type === 'SCOUT' ? 5 : 25);
-
-/** 3, 2, 1, then calls `onZero` once. */
-export function Countdown({ onZero }: { onZero: () => void }) {
-  const [count, setCount] = useState(3);
-  const done = useRef(onZero);
-  done.current = onZero;
-
-  useEffect(() => {
-    if (count === 0) { done.current(); return; }
-    const t = setTimeout(() => setCount(count - 1), 800);
-    return () => clearTimeout(t);
-  }, [count]);
-
-  return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center" aria-live="assertive">
-      <div className="text-[180px] font-black leading-none" style={{ fontStretch: '120%' }}>{count || 'Go'}</div>
-      <p className="text-xl font-bold">The board appears on zero.</p>
-    </div>
-  );
-}
-
-/** The clock, the targets and the 25 tiles. */
-export function NumberBoard({ type, grid, targets, taps, ms, onTap }: {
-  type: GameType; grid: number[]; targets: number[] | null; taps: number[]; ms: number; onTap: (n: number) => void;
-}) {
+/** Scout and the counting games: the targets, and 25 or 50 tiles to tap. */
+export function NumberBoard({ type, grid, targets, progress: taps, done, onProgress, clock }: BoardProps) {
   const scout = type === 'SCOUT';
-  const finished = taps.length === tapsToFinish(type);
+  const tile = grid.length > 25 ? 'h-11 rounded-lg text-xl' : 'h-16 rounded-[10px] text-2xl';
+  const tap = (n: number) => { if (!done && isWanted(type, targets, taps, n)) onProgress([...taps, n]); };
   return (
     <>
       <div className="flex items-end justify-between">
         <div>
           <div className="text-sm font-semibold">{scout ? 'Found' : 'Tap next'}</div>
           <div className="text-[44px] font-black leading-[1.1]">
-            {scout ? `${taps.length} of 5` : finished ? 'Done' : type === 'UP' ? taps.length + 1 : 25 - taps.length}
+            {scout ? `${taps.length} of 5` : done ? 'Done' : nextNumber(type, taps)}
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-sm font-semibold">Time</div>
-          <div className="text-3xl font-extrabold tabular-nums">{(ms / 1000).toFixed(1)}s</div>
-        </div>
+        {clock}
       </div>
       {scout && (
         <div className="grid grid-cols-5 gap-2">
@@ -56,11 +25,11 @@ export function NumberBoard({ type, grid, targets, taps, ms, onTap }: {
           ))}
         </div>
       )}
-      <div className="grid select-none grid-cols-5 gap-2">
+      <div className={`grid select-none grid-cols-5 ${grid.length > 25 ? 'gap-1.5' : 'gap-2'}`}>
         {grid.map(n => (
-          <button key={n} onPointerDown={() => onTap(n)} onClick={() => onTap(n)}
+          <button key={n} onPointerDown={() => tap(n)} onClick={() => tap(n)}
             aria-label={taps.includes(n) ? `${n}, done` : String(n)}
-            className={`h-16 rounded-[10px] text-2xl font-extrabold ${taps.includes(n) ? 'text-ink' : 'bg-white text-navy'}`}>
+            className={`${tile} font-extrabold ${taps.includes(n) ? 'text-ink' : 'bg-white text-navy'}`}>
             {taps.includes(n) ? '✓' : n}
           </button>
         ))}

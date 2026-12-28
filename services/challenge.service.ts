@@ -1,6 +1,6 @@
 /**
  * Every action is a database function that checks the rules and moves the coins
- * in one step. See 0009_coins_mode.sql and 0011_chess.sql in supabase/migrations.
+ * in one step. See 0009_coins_mode.sql, 0011_chess.sql and 0012_more_async_games.sql in supabase/migrations.
  */
 import { supabase } from '@/lib/supabase';
 import { plainError } from '@/lib/errors';
@@ -14,9 +14,10 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const createChallenge = (game: GameType, stake: number, rematchOf?: string, speed?: Speed) =>
+export const createChallenge = (game: GameType, stake: number, rematchOf?: string, { speed, boardSize }: { speed?: Speed; boardSize?: number } = {}) =>
   call<string>('create_challenge', {
     p_game: game, p_stake: stake, p_rematch_of: rematchOf ?? null,
+    ...(boardSize ? { p_board_size: boardSize } : {}),
     ...(!speed ? {} : 'moveSeconds' in speed ? { p_move_seconds: speed.moveSeconds }
       : { p_clock_seconds: speed.clockSeconds, p_increment_seconds: speed.incrementSeconds }),
   });

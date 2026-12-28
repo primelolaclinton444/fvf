@@ -43,7 +43,7 @@ export const GAMES: Game[] = [
 export const gameBySlug = (slug: string) => GAMES.find(g => g.slug === slug?.toLowerCase());
 export const gameByType = (type: GameType) => GAMES.find(g => g.type === type)!;
 
-/** The name of a match, such as "Hard Sudoku", "Slider Shuffle 4x4" or "Rock Paper Scissors (First to 3)". */
+/** The name of a match, such as "Hard Sudoku", "Slider Shuffle 4x4" or "Rock Paper Scissors (Best of 5)". */
 export const matchName = ({ gameType, boardSize, level, winsNeeded }: {
   gameType: GameType; boardSize?: number | null; level?: Level | null; winsNeeded?: number | null;
 }) =>

@@ -4,12 +4,11 @@ import type { RpsPick } from '@/types/challenge';
 export const PICKS: RpsPick[] = ['ROCK', 'PAPER', 'SCISSORS'];
 export const pickName = (pick: RpsPick) => ({ ROCK: 'Rock', PAPER: 'Paper', SCISSORS: 'Scissors' })[pick];
 
-/** Rounds to win in the longer match. The database accepts 1 to 3, so 2 works here with no database change. */
-const LONG_MATCH = 3;
-export const WINS = [1, LONG_MATCH];
+/** Rounds to win: 1 round, best of 3, best of 5. The database accepts only these. */
+export const WINS = [1, 2, 3];
 /** A match length from a link. One round unless it says otherwise. */
 export const winsFromParam = (text: string | null | undefined) => WINS.find(w => String(w) === text) ?? WINS[0];
-export const winsName = (wins: number) => (wins === 1 ? '1 round' : `First to ${wins}`);
+export const winsName = (wins: number) => (wins === 1 ? '1 round' : `Best of ${wins * 2 - 1}`);
 export const winsRule = (wins: number) => (wins === 1 ? 'One round decides the match.' : `The first to win ${wins} rounds wins the match.`);
 
 /** Time to pick. Keep in step with rps_round_ends in the database. */

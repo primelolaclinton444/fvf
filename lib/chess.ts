@@ -1,6 +1,6 @@
 /**
  * Chess rules for the screens and for practice. In a coin match the database
- * checks every move itself (0010_chess.sql holds the same rules).
+ * checks every move itself (0011_chess.sql holds the same rules).
  * Squares run a1, b1 … h1, a2 … h8. Capitals are white, '.' is empty.
  */
 export type Position = {
@@ -13,7 +13,7 @@ export type Position = {
 };
 export type Move = { from: number; to: number; promotion?: Promotion };
 export type Promotion = 'q' | 'r' | 'b' | 'n';
-export type ChessEnd = 'CHECKMATE' | 'STALEMATE' | 'TOO_FEW_PIECES' | 'REPETITION' | 'FIFTY_MOVES' | 'RESIGNED';
+export type ChessEnd = 'CHECKMATE' | 'STALEMATE' | 'TOO_FEW_PIECES' | 'REPETITION' | 'FIFTY_MOVES' | 'RESIGNED' | 'AGREED';
 
 export const START: Position = {
   board: 'RNBQKBNRPPPPPPPP................................pppppppprnbqkbnr', castling: 'KQkq', ep: null, white: true,
@@ -133,6 +133,22 @@ export function play(pos: Position, move: Move): Position {
   return next;
 }
 
+/**
+ * Where the piece on `from` could go next turn, whatever your friend does. It
+ * ignores pieces in the way, since they may move or be captured.
+ */
+export function premoveTargets({ board, castling }: Position, from: number): number[] {
+  const piece = board[from];
+  const kind = piece.toLowerCase();
+  const white = isWhite(piece);
+  const alone = '.'.repeat(from) + piece + '.'.repeat(63 - from);
+  const ahead = white ? 8 : -8;
+  const extra = kind === 'p' ? [from + ahead, ...(from >> 3 === (white ? 1 : 6) ? [from + 2 * ahead] : [])]
+    : kind === 'k' ? (['k', 'q'] as const).filter(r => castling.includes(white ? r.toUpperCase() : r)).map(r => from + (r === 'k' ? 2 : -2))
+    : [];
+  return SQUARES.filter(to => attacks(alone, from, to) || extra.includes(to));
+}
+
 /** Neither side has enough left to checkmate. */
 function tooFewPieces(board: string): boolean {
   const left = SQUARES.filter(i => !'.kK'.includes(board[i]));
@@ -165,6 +181,7 @@ export function gameEnd(game: Game): ChessEnd | null {
 
 /** Plain words for a drawn game. */
 export const DRAWS: Partial<Record<ChessEnd, string>> = {
+  AGREED: 'You both agreed to a draw.',
   STALEMATE: 'Stalemate: the player to move had no legal move and was not in check.',
   TOO_FEW_PIECES: 'Neither side had enough pieces left to checkmate.',
   REPETITION: 'The same position came up three times.',

@@ -6,13 +6,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
 import { createChallenge } from '@/services/challenge.service';
-import { potFor } from '@/lib/fees';
+import { DEFAULT_GAME_SPEED, DEFAULT_SPEED, GAME_SPEEDS, MOVE_SPEEDS, speedFromParam, speedName, speedRule } from '@/lib/chess-speed';
+import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins } from '@/lib/format';
 import { gameBySlug } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
 
 const AMOUNTS = [25, 50, 100, 250];
-const MOVE_SECONDS = [5, 10, 30];
 
 export default function CreatePage() {
   const { game: slug } = useParams<{ game: string }>();
@@ -22,7 +22,7 @@ export default function CreatePage() {
   const router = useRouter();
   const rematchOf = params.get('rematch') ?? undefined;
   const [stake, setStake] = useState(() => AMOUNTS.find(a => a === Number(params.get('stake'))) ?? 50);
-  const [seconds, setSeconds] = useState(() => MOVE_SECONDS.find(s => s === Number(params.get('seconds'))) ?? 10);
+  const [speed, setSpeed] = useState(() => speedFromParam(params.get('speed')));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const game = gameBySlug(slug);
@@ -31,12 +31,13 @@ export default function CreatePage() {
   const { fee, prize } = potFor(stake);
   const short = balance !== null && stake > balance;
   const chess = game.type === 'CHESS';
+  const perMove = 'moveSeconds' in speed;
 
   const lock = async () => {
     if (!authed) { router.push(loginPath(`/challenge/create/${game.slug}`)); return; }
     setErr(''); setBusy(true);
     try {
-      const code = await createChallenge(game.type, stake, rematchOf, chess ? seconds : undefined);
+      const code = await createChallenge(game.type, stake, rematchOf, chess ? speed : undefined);
       void refresh();
       router.replace(`/challenge/play/${code}`);
     } catch (e) {
@@ -56,14 +57,20 @@ export default function CreatePage() {
       </div>
       {chess && (
         <>
-          <h2 className="text-lg font-extrabold">Time for each move</h2>
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Time for each move">
-            {MOVE_SECONDS.map(s => (
-              <button key={s} onClick={() => setSeconds(s)} aria-pressed={s === seconds}
-                className={`min-h-[60px] rounded-xl border-2 border-ink text-xl font-black ${s === seconds ? 'bg-ink text-ground' : ''}`}>{s} sec</button>
+          <h2 className="text-lg font-extrabold">Clock</h2>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Kind of clock">
+            {[true, false].map(each => (
+              <button key={String(each)} onClick={() => { if (each !== perMove) setSpeed(each ? DEFAULT_SPEED : DEFAULT_GAME_SPEED); }} aria-pressed={each === perMove}
+                className={`min-h-[48px] rounded-xl border-2 border-ink font-extrabold ${each === perMove ? 'bg-ink text-ground' : ''}`}>{each ? 'Per move' : 'Whole game'}</button>
             ))}
           </div>
-          <p className="text-[15px]">The clock restarts on every move. If yours runs out, you lose.</p>
+          <div className={`grid gap-2 ${perMove ? 'grid-cols-3' : 'grid-cols-2'}`} role="group" aria-label="Speed">
+            {(perMove ? MOVE_SPEEDS : GAME_SPEEDS).map(s => (
+              <button key={speedName(s)} onClick={() => setSpeed(s)} aria-pressed={s === speed}
+                className={`min-h-[52px] rounded-xl border-2 border-ink text-lg font-black ${s === speed ? 'bg-ink text-ground' : ''}`}>{speedName(s)}</button>
+            ))}
+          </div>
+          <p className="text-[15px]">{speedRule(speed)} If your clock runs out, you lose.</p>
         </>
       )}
       <Rows rows={[
@@ -72,7 +79,10 @@ export default function CreatePage() {
         ['Fee, 10% of the pot', coins(fee)],
         ['Winner gets', coins(prize), true],
       ]} />
-      <p className="text-[15px]">If nobody accepts, or it is a draw, you get your full stake back.</p>
+      <p className="text-[15px]">
+        {chess ? `If nobody accepts, you get your full stake back. If it is a draw, you each get ${coins(chessDrawReturn(stake))} back, after the 10% fee.`
+          : 'If nobody accepts, or it is a draw, you get your full stake back.'}
+      </p>
       <ErrorNote>{err}</ErrorNote>
       {short ? (
         <>

@@ -3,6 +3,7 @@ import { Rows } from '@/components/ui/Screen';
 import { Board } from '@/components/play/Connect4';
 import { ChessBoard } from '@/components/play/ChessBoard';
 import { DRAWS } from '@/lib/chess';
+import { speedOf, speedParam } from '@/lib/chess-speed';
 import { coins, runTime } from '@/lib/format';
 import { gameByType } from '@/lib/games';
 import type { MatchView } from '@/types/challenge';
@@ -34,6 +35,7 @@ export function Result({ match: m }: { match: MatchView }) {
   const paid = m.result === 'WIN' || m.result === 'FORFEIT';
   const prize = m.payout?.winnerAmount ?? 0;
   const played = paid || m.result === 'DRAW';
+  const drawn = m.payout?.drawAmount;
   const game = gameByType(m.gameType);
   // The turn number stays on the last move played, so checkmate falls on the other side.
   const whiteToMove = (m.turnNumber % 2 === 1) !== (m.chess?.endedBy === 'CHECKMATE');
@@ -51,7 +53,12 @@ export function Result({ match: m }: { match: MatchView }) {
           ))}
         </div>
       )}
-      <Rows rows={!paid ? [['Your stake', 'Returned in full']]
+      <Rows rows={drawn ? [
+          ['Your stake', coins(m.stake)],
+          ['Fee', coins(m.stake - drawn)],
+          ['You get back', coins(drawn), true],
+        ]
+        : !paid ? [['Your stake', 'Returned in full']]
         : m.won ? [
             ['Pot', coins(m.payout!.pot)],
             ['Fee', coins(m.payout!.pot - prize)],
@@ -70,5 +77,6 @@ function NextMatch({ match: m, friend, played, createPath }: { match: MatchView;
   if (m.rematch?.mine) return <Link href={`/challenge/play/${m.rematch.code}`} className="btn">Go to your rematch</Link>;
   if (m.rematch?.open) return <Link href={`/challenge/join/${m.rematch.code}`} className="btn">{friend} wants a rematch for {coins(m.rematch.stake)}</Link>;
   if (m.rematch) return <p className="panel text-center font-bold">{friend} is playing their rematch run. You can accept when they finish.</p>;
-  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${m.moveSeconds ? `&seconds=${m.moveSeconds}` : ''}`} className="btn">Rematch</Link>;
+  const speed = speedOf(m);
+  return <Link href={`${createPath}?rematch=${m.code}&stake=${m.stake}${speed ? `&speed=${speedParam(speed)}` : ''}`} className="btn">Rematch</Link>;
 }

@@ -76,8 +76,8 @@ export default function PlayPage() {
   // When a deadline passes, ask for the result instead of waiting for the timer.
   const serverNow = now + skew.current;
   const deadline = match ? deadlineOf(match) : null;
-  // Chess allows a move one second for the connection, so wait for that to pass too.
-  const late = deadline !== null && serverNow > deadline + (match?.gameType === 'CHESS' ? 2000 : 1000);
+  // A per-move chess clock allows one second for the connection, so wait for that to pass too.
+  const late = deadline !== null && serverNow > deadline + (match?.moveSeconds ? 2000 : 1000);
   useEffect(() => { if (late) void settleIfLate(code).then(sync).catch(() => {}); }, [late, deadline, code, sync]);
 
   useEffect(() => { if (match?.settled) void refresh(); }, [match?.settled, refresh]);

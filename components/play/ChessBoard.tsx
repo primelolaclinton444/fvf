@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { inCheck, isPromotion, isWhite, kingSquare, pieceName, squareName, targetsFrom, type Move, type Position, type Promotion } from '@/lib/chess';
+import { inCheck, isPromotion, isWhite, kingSquare, pieceName, premoveTargets, squareName, targetsFrom, type Move, type Position, type Promotion } from '@/lib/chess';
 
 const BASE = 'M11 40v-4c0-2 2-3 4-3h15c2 0 4 1 4 3v4z';
 /** Outlines in a 45 by 45 box, filled for each side. */
@@ -24,24 +24,39 @@ export function Piece({ piece, className = '' }: { piece: string; className?: st
 }
 
 /** Tap a piece, then where it goes. `onMove` is left out when it is not your turn. */
-export function ChessBoard({ position, facing, last, onMove }: {
+export function ChessBoard({ position, facing, last, onMove, onPremove, premove }: {
   position: Position;
   /** Whether white sits at the bottom. */
   facing: boolean;
   last?: readonly [from: number, to: number] | null;
   onMove?: (move: Move) => void;
+  /** Set while your friend is thinking, to line up your next move. null clears it. A pawn that promotes becomes a queen. */
+  onPremove?: (move: Move | null) => void;
+  premove?: Move | null;
 }) {
   const { board, white } = position;
   const [picked, setPicked] = useState<number | null>(null);
   const [promoting, setPromoting] = useState<{ from: number; to: number } | null>(null);
-  useEffect(() => { setPicked(null); setPromoting(null); }, [board]);
+  // A piece you picked early stays picked when your friend moves, unless they took it.
+  const mine = onPremove ? !white : white;
+  const canMove = (sq: number) => (!!onMove || !!onPremove) && board[sq] !== '.' && isWhite(board[sq]) === mine;
+  useEffect(() => {
+    setPicked(sq => (sq !== null && board[sq] !== '.' && isWhite(board[sq]) === facing ? sq : null));
+    setPromoting(null);
+  }, [board, facing]);
 
-  const canMove = (sq: number) => !!onMove && board[sq] !== '.' && isWhite(board[sq]) === white;
-  const targets = onMove && picked !== null ? targetsFrom(position, picked) : [];
+  const targets = picked === null || !canMove(picked) ? [] : onMove ? targetsFrom(position, picked) : premoveTargets(position, picked);
   const checked = inCheck(board, white) ? kingSquare(board, white) : -1;
 
   const tap = (sq: number) => {
-    if (!onMove || promoting) return;
+    if (promoting) return;
+    if (onPremove) {
+      if (premove) onPremove(null);
+      if (picked !== null && targets.includes(sq)) { onPremove({ from: picked, to: sq }); setPicked(null); }
+      else setPicked(canMove(sq) && sq !== picked ? sq : null);
+      return;
+    }
+    if (!onMove) return;
     if (picked !== null && targets.includes(sq)) {
       if (isPromotion(board, picked, sq)) setPromoting({ from: picked, to: sq });
       else { onMove({ from: picked, to: sq }); setPicked(null); }
@@ -54,11 +69,11 @@ export function ChessBoard({ position, facing, last, onMove }: {
         {Array.from({ length: 64 }, (_, i) => (facing ? i ^ 56 : i ^ 7)).map((sq, i) => {
           const dark = ((sq >> 3) + (sq & 7)) % 2 === 0;
           const target = targets.includes(sq);
-          const colour = sq === checked ? 'bg-[#F0705F]' : sq === picked ? 'bg-you'
+          const colour = sq === checked ? 'bg-[#F0705F]' : sq === picked ? 'bg-you' : premove && (sq === premove.from || sq === premove.to) ? 'bg-[#C9A0E8]'
             : last?.includes(sq) ? (dark ? 'bg-[#6FAF9A]' : 'bg-[#BFE3D0]') : dark ? 'bg-[#8FA9CC]' : 'bg-[#F1F5FB]';
           return (
-            <button key={sq} onClick={() => tap(sq)} disabled={!onMove} aria-pressed={sq === picked}
-              aria-label={`${squareName(sq)}, ${pieceName(board[sq])}${target ? ', can move here' : ''}`}
+            <button key={sq} onClick={() => tap(sq)} disabled={!onMove && !onPremove} aria-pressed={sq === picked}
+              aria-label={`${squareName(sq)}, ${pieceName(board[sq])}${target ? ', can move here' : premove?.to === sq ? ', next move goes here' : ''}`}
               className={`relative flex aspect-square items-center justify-center focus-visible:z-10 ${colour}`}>
               {i % 8 === 0 && <span aria-hidden="true" className="absolute left-0.5 top-0 text-[10px] font-bold leading-tight text-navy">{(sq >> 3) + 1}</span>}
               {i > 55 && <span aria-hidden="true" className="absolute bottom-0 right-0.5 text-[10px] font-bold leading-tight text-navy">{'abcdefgh'[sq & 7]}</span>}

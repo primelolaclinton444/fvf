@@ -18,8 +18,10 @@ export type Invite = {
   code: string;
   gameType: GameType;
   stake: number;
-  /** Chess only: seconds allowed for each move. */
+  /** Chess only: seconds for each move, or for each player's whole game. */
   moveSeconds: number | null;
+  clockSeconds: number | null;
+  incrementSeconds: number;
   creatorName: string;
   secondsLeft: number;
   state: 'OPEN' | 'YOURS' | 'TAKEN' | 'CLOSED' | 'NOT_READY';
@@ -49,13 +51,16 @@ export type MatchView = {
   turnNumber: number;
   board: number[] | null;
   lastCol: number | null;
-  /** Chess only: seconds allowed for each move. */
+  /** Chess only: seconds for each move, or for each player's whole game. */
   moveSeconds: number | null;
+  clockSeconds: number | null;
+  incrementSeconds: number;
   chess: ChessView | null;
   settled: boolean;
   result: ResultType | null;
   won: boolean;
-  payout: { pot: number; winnerAmount: number } | null;
+  /** `drawAmount` is what each player got back, when a draw cost a fee. */
+  payout: { pot: number; winnerAmount: number; drawAmount?: number | null } | null;
   rematch: { code: string; mine: boolean; open: boolean; stake: number } | null;
 };
 
@@ -68,6 +73,12 @@ export type ChessView = {
   last: [from: number, to: number] | null;
   /** null while playing, or when a clock ran out. */
   endedBy: ChessEnd | null;
+  /** Whole-game clocks only: time left when that side last moved. */
+  whiteMs: number | null;
+  blackMs: number | null;
+  /** An open draw offer. */
+  drawOffer: 'mine' | 'theirs' | null;
+  canOfferDraw: boolean;
 };
 
 /** `my_matches`: an unfinished match on the home screen. */

@@ -6,7 +6,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useWallet } from '@/contexts/WalletContext';
 import { ErrorNote, Rows, Screen } from '@/components/ui/Screen';
 import { acceptChallenge, getInvite } from '@/services/challenge.service';
-import { potFor } from '@/lib/fees';
+import { speedOf, speedRule } from '@/lib/chess-speed';
+import { chessDrawReturn, potFor } from '@/lib/fees';
 import { coins, timeLeft } from '@/lib/format';
 import { gameByType } from '@/lib/games';
 import { loginPath } from '@/lib/paths';
@@ -58,6 +59,7 @@ export default function JoinPage() {
   }
 
   const { fee, prize } = potFor(invite.stake);
+  const speed = speedOf(invite);
   const short = balance !== null && balance < invite.stake;
 
   const accept = async () => {
@@ -78,8 +80,8 @@ export default function JoinPage() {
     <Screen mode="coins" back="/">
       <h1 className="title">{invite.creatorName} challenged you to {game.name}</h1>
       <p className="text-[17px]">
-        {game.how} {game.live
-          ? `You play live, with ${invite.moveSeconds ?? 30} seconds for each ${invite.gameType === 'CHESS' ? 'move. Run out of time and you lose.' : 'turn.'}`
+        {game.how} {speed ? `You play live. ${speedRule(speed)} If your clock runs out, you lose.`
+          : game.live ? 'You play live, with 30 seconds for each turn.'
           : `${invite.creatorName} has already played. You get the same board and one run.`}
       </p>
       <Rows rows={[
@@ -87,6 +89,7 @@ export default function JoinPage() {
         ['Fee, 10% of the pot', coins(fee)],
         ['If you win, you get', coins(prize), true],
       ]} />
+      {speed && <p className="text-[15px]">If it is a draw, you each get {coins(chessDrawReturn(invite.stake))} back, after the 10% fee.</p>}
       <ErrorNote>{err}</ErrorNote>
       {short ? (
         <>

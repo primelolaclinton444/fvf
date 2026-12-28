@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ErrorNote } from '@/components/ui/Screen';
 import { ShareLink } from '@/components/ui/ShareLink';
 import { cancelChallenge, setReady } from '@/services/challenge.service';
+import { speedName, speedOf, speedRule } from '@/lib/chess-speed';
 import { coins, runTime, timeLeft } from '@/lib/format';
 import { gameByType } from '@/lib/games';
 import type { MatchView } from '@/types/challenge';
@@ -12,6 +13,7 @@ export function Waiting({ match, serverNow, sync }: { match: MatchView; serverNo
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const { name: game, live } = gameByType(match.gameType);
+  const speed = speedOf(match);
   const friend = match.friendName ?? 'Your friend';
 
   const act = async (job: () => Promise<void>) => {
@@ -31,7 +33,7 @@ export function Waiting({ match, serverNow, sync }: { match: MatchView; serverNo
             : 'Now send the link. Your friend gets the same board. They only see your time after they finish.'}
         </p>
         {live && <Seats friend={match.isRematch ? friend : 'Friend'} mine="Here" theirs="Not here yet" />}
-        <ShareLink code={match.code} message={`I challenged you to ${game}${match.moveSeconds ? `, ${match.moveSeconds} seconds a move,` : ''} for ${coins(match.stake)} on Play4Stakes.`} />
+        <ShareLink code={match.code} message={`I challenged you to ${game}${speed ? ` (${speedName(speed)}${'moveSeconds' in speed ? ' per move' : ''})` : ''} for ${coins(match.stake)} on Play4Stakes.`} />
         <p className="text-[15px]">
           Your {coins(match.stake)} are locked. If nobody accepts within {timeLeft(match.expiresAt - serverNow)}, you get them all back.
         </p>
@@ -45,7 +47,7 @@ export function Waiting({ match, serverNow, sync }: { match: MatchView; serverNo
     return (
       <>
         <h1 className="title">{match.myReady ? `Waiting for ${friend} to tap Ready` : `You and ${friend} are in`}</h1>
-        <p className="text-[17px]">Both stakes are locked. The match starts when you have both tapped Ready.{match.moveSeconds && ` You each get ${match.moveSeconds} seconds for every move.`}</p>
+        <p className="text-[17px]">Both stakes are locked. The match starts when you have both tapped Ready.{speed && ` ${speedRule(speed)}`}</p>
         <Seats friend={friend} mine={match.myReady ? 'Ready' : 'Not ready yet'} theirs={match.friendReady ? 'Ready' : 'Not ready yet'} />
         {!match.myReady && <button className="btn" disabled={busy} onClick={() => act(() => setReady(match.code))}>I&apos;m ready</button>}
         <ErrorNote>{err}</ErrorNote>

@@ -55,7 +55,7 @@ export function Connect4({ match, serverNow, sync }: { match: MatchView; serverN
   );
 }
 
-function Seat({ name, disc, active, note }: { name: string; disc: string; active: boolean; note: string }) {
+export function Seat({ name, disc, active, note }: { name: string; disc: string; active: boolean; note: string }) {
   return (
     <div className={`flex items-center gap-2.5 rounded-xl p-3 ${active ? 'bg-ink text-ground' : 'bg-card'}`}>
       <span aria-hidden="true" className={`h-6 w-6 shrink-0 rounded-full border-[3px] border-navy ${disc}`} />

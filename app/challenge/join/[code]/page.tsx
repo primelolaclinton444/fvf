@@ -98,6 +98,9 @@ export default function JoinPage() {
           {busy ? 'Locking…' : authed ? `Accept with ${coins(invite.stake)}` : 'Log in to accept'}
         </button>
       )}
+      <Link href={`/game/${game.slug}/practice?invite=${code}`} className="mode-practice flex min-h-[56px] items-center justify-center rounded-xl bg-ground px-4 text-lg font-extrabold text-ink">
+        Try a practice game first
+      </Link>
       <p className="text-[15px]">This invite stays open for {timeLeft(invite.secondsLeft * 1000)}.</p>
     </Screen>
   );
